@@ -3,6 +3,7 @@ import {
   BotWelcomeArt,
   EmptyArt,
   LorryIcon,
+  PaPaddyEmblem,
   PaddyBagIcon,
   PaddyFieldStrip,
   PeopleIcon,
@@ -1239,7 +1240,7 @@ export default function App() {
   );
 }
 
-/* ---------------- S.P.S Assistant Bot ---------------- */
+/* ---------------- PA Assistant Bot ---------------- */
 
 interface BotMsg { id: string; from: 'bot' | 'user'; text: string }
 interface BotChip { label: string; action: string }
@@ -1287,12 +1288,20 @@ function AssistantBot(props: {
   const [msgs, setMsgs] = useState<BotMsg[]>([]);
   const scrollRef = { current: null as HTMLDivElement | null };
 
+  const hasData =
+    props.todayIn !== 0 || props.todayOut !== 0 || props.todayDaily !== 0 ||
+    props.balance !== 0 || props.stockNow.bags !== 0;
+  const todayLine = ta
+    ? `இன்று: வந்தது ${fmt(props.todayIn)} · போனது ${fmt(props.todayOut)} · செலவு ${fmt(props.todayDaily)} · இருப்பு ${fmt(props.balance)} · நெல் ${props.stockNow.bags} மூட்டை`
+    : `Today: in ${fmt(props.todayIn)} · out ${fmt(props.todayOut)} · expenses ${fmt(props.todayDaily)} · balance ${fmt(props.balance)} · paddy ${props.stockNow.bags} bags`;
+
   const B = {
-    title: ta ? 'S.P.S உதவி' : 'S.P.S Assistant',
-    help: ta ? 'உதவி' : 'Help',
-    greet: ta
-      ? 'வணக்கம்! நான் S.P.S உதவியாளர். தினசரி செலவு, பணம் வந்தது/போனது எல்லாம் இங்கேயே சேர்க்கலாம். கீழே ஒரு பொத்தானை அழுத்தவும், அல்லது எழுதவும் / பேசவும். எ.கா. “டீ 50”'
-      : 'Vanakkam! I am the S.P.S assistant. Add daily expenses, money in/out right here. Tap a button below, or type / speak. e.g. “Tea 50”',
+    title: ta ? 'உங்கள் PA' : 'Your PA',
+    help: 'PA',
+    greet: (ta
+      ? 'வணக்கம்! நான் உங்கள் PA (உதவியாளர்). இன்று நான் உங்களுக்கு என்ன உதவி செய்யட்டும்?'
+      : 'Hello! I am your PA (personal assistant). How can I help you today?')
+      + (hasData ? `\n${todayLine}` : ''),
     placeholder: ta ? 'இங்கே எழுதவும்… எ.கா. டீ 50' : 'Type here… e.g. Tea 50',
     send: ta ? 'அனுப்பு' : 'Send',
     close: ta ? 'மூடு' : 'Close',
@@ -1360,13 +1369,13 @@ function AssistantBot(props: {
       '2️⃣ சேர் (➕): பணம் வந்தது, பணம் போனது, நெல் மூட்டை, தினசரி செலவு — நான்கும் இங்கே சேர்க்கலாம். லாரி விவரமும் மூட்டை பகுதியில் போடலாம்.',
       '3️⃣ ஆட்கள் (👥): யார் எவ்வளவு கொடுத்தார், யாருக்கு எவ்வளவு கொடுத்தோம் என்று பெயர் வாரியாக தெரியும்.',
       '4️⃣ அறிக்கை (📊): இன்று / வாரம் / மாதம் அறிக்கை, WhatsApp-க்கு அனுப்பும் அறிக்கை, லாரி பயணங்கள் இங்கே உள்ளன.',
-      '5️⃣ இந்த உதவி பொத்தான்: என்னிடம் பேசியே செலவு சேர்க்கலாம். எ.கா. 🎤 அழுத்தி “டீ ஐம்பது” என்று சொல்லவும். அவ்வளவுதான்! ✓',
+      '5️⃣ இந்த PA பொத்தான்: நான் உங்கள் PA. என்னிடம் பேசியே செலவு சேர்க்கலாம். எ.கா. 🎤 அழுத்தி “டீ ஐம்பது” என்று சொல்லவும். அவ்வளவுதான்! ✓',
     ] : [
       '1️⃣ Home (🏠): today’s summary, balance and paddy stock are shown here.',
       '2️⃣ Add (➕): money received, money sent, paddy bags and daily expenses — add all four here. Lorry details go in the Bags section.',
       '3️⃣ People (👥): see person-wise who gave how much and who we gave to.',
       '4️⃣ Report (📊): today / week / month report, WhatsApp report and lorry trips are here.',
-      '5️⃣ This Help button: just speak to me to add an expense. e.g. tap 🎤 and say “Tea fifty”. That’s all! ✓',
+      '5️⃣ This PA button: I am your PA. Just speak to me to add an expense. e.g. tap 🎤 and say “Tea fifty”. That’s all! ✓',
     ],
     next: ta ? 'அடுத்து ▶' : 'Next ▶',
     guideDone: ta ? 'முடிந்தது ✓ வேறு என்ன உதவி வேண்டும்?' : 'Done ✓ What else can I help with?',
@@ -1396,7 +1405,8 @@ function AssistantBot(props: {
 
   const openBot = () => {
     setOpen(true);
-    if (msgs.length === 0) setMsgs([{ id: uid(), from: 'bot', text: B.greet }]);
+    // Fresh greeting (with today's line) until a real conversation starts.
+    if (msgs.length <= 1) setMsgs([{ id: uid(), from: 'bot', text: B.greet }]);
   };
 
   const saveDaily = (category: DailyCategory, amount: number, note: string) => {
@@ -1601,17 +1611,17 @@ function AssistantBot(props: {
   return (
     <>
       <button type="button" className="bot-fab" onClick={openBot} aria-label={B.title}>
-        <span className="bot-fab-icon">🤖</span>
+        <span className="bot-fab-icon"><PaPaddyEmblem /></span>
         <span>{B.help}</span>
       </button>
       {open && (
         <div className="bot-overlay" role="dialog" aria-label={B.title}>
           <div className="bot-panel">
             <div className="bot-head">
-              <span className="bot-avatar"><SpsLogo /></span>
+              <span className="bot-avatar"><PaPaddyEmblem /></span>
               <div className="bot-head-text">
                 <div className="bot-title">{B.title}</div>
-                <div className="bot-subtitle">{ta ? 'பேசி / எழுதி பதிவு செய்யலாம்' : 'Speak or type to add entries'}</div>
+                <div className="bot-subtitle">{ta ? 'உங்கள் உதவியாளர் · பேசி / எழுதி பதிவு செய்யலாம்' : 'Your personal assistant · Speak or type to add entries'}</div>
               </div>
               <label className="bot-speak-toggle">
                 <input type="checkbox" checked={autoSpeak} onChange={(e) => setAutoSpeak(e.target.checked)} />
@@ -1620,10 +1630,26 @@ function AssistantBot(props: {
               <button type="button" className="bot-close" onClick={() => { setOpen(false); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }} aria-label={B.close}>✕</button>
             </div>
             <div className="bot-msgs" ref={(el) => { scrollRef.current = el; }}>
-              <BotWelcomeArt />
+              <div className="bot-welcome-card">
+                <BotWelcomeArt />
+                <div className="bot-welcome-body">
+                  <span className="bot-welcome-emblem"><PaPaddyEmblem /></span>
+                  <div className="bot-welcome-text">
+                    <div className="bot-welcome-title">
+                      {ta ? 'வணக்கம்! நான் உங்கள் PA' : 'Hello! I am your PA'}
+                    </div>
+                    <div className="bot-welcome-sub">
+                      {ta
+                        ? 'இன்று நான் உங்களுக்கு என்ன உதவி செய்யட்டும்?'
+                        : 'How can I help you today?'}
+                    </div>
+                    {hasData && <div className="bot-welcome-today">{todayLine}</div>}
+                  </div>
+                </div>
+              </div>
               {msgs.map((m) => (
                 <div key={m.id} className={`bot-msg-row ${m.from}`}>
-                  {m.from === 'bot' && <span className="bot-msg-avatar"><SpsLogo /></span>}
+                  {m.from === 'bot' && <span className="bot-msg-avatar"><PaPaddyEmblem /></span>}
                   <div className={`bot-msg ${m.from}`}>
                     <span>{m.text}</span>
                     {m.from === 'bot' && (
@@ -1633,7 +1659,7 @@ function AssistantBot(props: {
                 </div>
               ))}
               {chips.length > 0 && (
-                <div className="bot-chips">
+                <div className={`bot-chips${chips.length === 1 ? ' single' : ''}`}>
                   {chips.map((c) => (
                     <button key={c.action + c.label} type="button" className="bot-chip" onClick={() => handleChip(c)}>{c.label}</button>
                   ))}

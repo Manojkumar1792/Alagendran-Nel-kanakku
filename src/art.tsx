@@ -301,6 +301,37 @@ export function SuccessCheck() {
   );
 }
 
+/* PA bot emblem — a gold paddy (nel) stalk in a deep-green circle. */
+export function PaPaddyEmblem() {
+  return (
+    <svg className="pa-emblem" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30" fill="#14532a" />
+      <circle cx="32" cy="32" r="30" fill="none" stroke="#e8b84b" strokeWidth="3" />
+      <circle
+        cx="32"
+        cy="32"
+        r="25.5"
+        fill="none"
+        stroke="#f2cd72"
+        strokeWidth="1.4"
+        strokeDasharray="3 4"
+        opacity="0.8"
+      />
+      <circle cx="46" cy="16" r="4.5" fill="#f8c95c" opacity="0.95" />
+      <g transform="translate(25.5 53) scale(1.08)">
+        <PaddyStalk x={0} y={0} h={37} />
+      </g>
+      <path
+        d="M18 52 C 24 47, 40 47, 46 52"
+        stroke="#f2cd72"
+        strokeWidth="2.6"
+        fill="none"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function BotWelcomeArt() {
   return (
     <div className="bot-welcome-art" aria-hidden="true">
