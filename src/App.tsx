@@ -5,6 +5,7 @@ type Page = 'home' | 'add' | 'people' | 'report';
 type EntryType = 'in' | 'out';
 type Mode = 'cash' | 'upi' | 'bank';
 type OutCategory = 'paddy' | 'transport' | 'labour' | 'mill' | 'other';
+type DailyCategory = 'food' | 'tea' | 'travel' | 'petrol' | 'medicine' | 'home' | 'mobile' | 'other';
 type InCategory = 'sale' | 'advance' | 'other';
 
 interface LorryInfo {
@@ -38,6 +39,14 @@ interface Entry {
   mode: Mode;
   paddyType?: string;
   lorry?: LorryInfo;
+}
+
+interface DailyExpense {
+  id: string;
+  category: DailyCategory;
+  amount: number;
+  date: string;
+  note: string;
 }
 
 interface StockEntry {
@@ -77,6 +86,7 @@ function hasLorry(lorry?: LorryInfo): lorry is LorryInfo {
 interface Store {
   entries: Entry[];
   stock: StockEntry[];
+  dailyExpenses: DailyExpense[];
   lang: Lang;
 }
 
@@ -84,8 +94,8 @@ const STORAGE_KEY = 'nel-kanakku-v1';
 
 const t = {
   ta: {
-    appName: 'நெல் கணக்கு',
-    subtitle: 'Nel Kanakku · Paddy Trade Ledger',
+    appName: 'S.P.S',
+    subtitle: 'நெல் கணக்கு · Nel Kanakku',
     home: 'முகப்பு',
     add: 'சேர்',
     people: 'ஆட்கள்',
@@ -161,6 +171,42 @@ const t = {
     noLorry: 'இன்னும் லாரி பயணங்கள் இல்லை. மூட்டை சேர்க்கும்போது லாரி விவரம் போடவும்.',
     callDriver: '📞 டிரைவருக்கு அழைக்கவும்',
     chargeWord: 'வாடகை',
+    dailyExpense: 'தினசரி செலவு',
+    todayDaily: 'இன்று தினசரி செலவு',
+    monthDaily: 'இந்த மாதம் தினசரி செலவு',
+    addDaily: 'தினசரி செலவு சேர்',
+    recentDaily: 'சமீபத்திய தினசரி செலவுகள்',
+    businessMoney: 'வியாபாரப் பணம்',
+    personalDaily: 'சொந்த தினசரி செலவு (வியாபாரத்தில் சேராது)',
+    fillAmount: 'தொகை போடவும்',
+    voiceAdd: '🎤 பேசி பதிவு செய்',
+    voiceNote: '🎤 பேசி எழுது',
+    listening: '🎤 கேட்கிறேன்… பேசவும்',
+    voiceHint: 'பெயரும் தொகையும் சொல்லவும். எ.கா. “முருகன் ஐம்பது ஆயிரம்”',
+    voiceUnsupported: 'இந்த போனில் குரல் பதிவு வேலை செய்யவில்லை. Chrome போனில் முயற்சிக்கவும்.',
+    voiceError: 'கேட்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+    search: 'தேடு',
+    searchPlaceholder: 'பெயர் அல்லது குறிப்பு தேடவும்',
+    searchResults: 'தேடல் முடிவுகள்',
+    noSearch: 'இதற்கு பதிவுகள் இல்லை',
+    vsYesterday: 'நேற்றை விட',
+    sameAsYesterday: 'நேற்று போலவே',
+    filterToday: 'இன்று',
+    filterWeek: 'இந்த வாரம்',
+    filterMonth: 'இந்த மாதம்',
+    filteredSummary: 'தேர்ந்த கால அறிக்கை',
+    dailyByCategory: 'தினசரி செலவு வகை வாரியாக (இந்த மாதம்)',
+    last7Days: 'கடந்த 7 நாட்கள் தினசரி செலவு',
+    categoriesDaily: {
+      food: '🍚 சாப்பாடு',
+      tea: '☕ டீ / காபி',
+      travel: '🚌 பயணம்',
+      petrol: '⛽ பெட்ரோல்',
+      medicine: '💊 மருந்து',
+      home: '🏠 வீடு',
+      mobile: '📱 மொபைல் ரீசார்ஜ்',
+      other: 'மற்றவை',
+    } as Record<DailyCategory, string>,
     categoriesOut: {
       paddy: 'நெல் வாங்கியது',
       transport: 'போக்குவரத்து / வண்டி',
@@ -173,13 +219,26 @@ const t = {
       advance: 'முன்பணம்',
       other: 'மற்றவை',
     } as Record<InCategory, string>,
-    reportTitle: 'நெல் கணக்கு அறிக்கை',
+    assistantTitle: '🤝 இன்றைய உதவி',
+    assistantGreeting: 'வணக்கம்! இன்றைய நிலவரம் இதோ:',
+    listen: '🔊 கேளுங்கள்',
+    stopListen: '⏹ நிறுத்து',
+    quickVoice: '🎤 பேசி சேர்க்கவும்',
+    pendingPeople: 'பண நிலுவை உள்ளவர்கள்',
+    noPending: 'நிலுவை யாரும் இல்லை ✓',
+    reminders: 'நினைவூட்டல்',
+    remNoEntry: 'இன்று இன்னும் பதிவு போடவில்லை. பணம் வந்தாலோ செலவு செய்தாலோ பதிவு செய்யவும்.',
+    remStockLow: 'நெல் இருப்பு குறைவாக உள்ளது. புது நெல் வாங்க திட்டமிடவும்.',
+    remLorryCharge: 'சமீபத்திய லாரி வாடகை கொடுத்தீர்களா என்று சரிபார்க்கவும்:',
+    remAllGood: 'எல்லாம் சரியாக உள்ளது ✓',
+    speechUnsupported: 'இந்த போனில் குரல் வாசிப்பு வேலை செய்யவில்லை.',
+    reportTitle: 'S.P.S நெல் கணக்கு அறிக்கை',
     inWord: 'வந்த பணம்',
     outWord: 'செலவு / அனுப்பியது',
   },
   en: {
-    appName: 'Nel Kanakku',
-    subtitle: 'நெல் கணக்கு · Paddy Trade Ledger',
+    appName: 'S.P.S',
+    subtitle: 'Nel Kanakku · நெல் கணக்கு',
     home: 'Home',
     add: 'Add',
     people: 'People',
@@ -255,6 +314,42 @@ const t = {
     noLorry: 'No lorry trips yet. Add lorry details when recording bags.',
     callDriver: '📞 Call driver',
     chargeWord: 'Charge',
+    dailyExpense: 'Daily expenses',
+    todayDaily: 'Daily expenses today',
+    monthDaily: 'Daily expenses this month',
+    addDaily: 'Add daily expense',
+    recentDaily: 'Recent daily expenses',
+    businessMoney: 'Business money',
+    personalDaily: 'Personal daily expenses (not in business totals)',
+    fillAmount: 'Please enter amount',
+    voiceAdd: '🎤 Speak to add',
+    voiceNote: '🎤 Speak note',
+    listening: '🎤 Listening… please speak',
+    voiceHint: 'Say name and amount. e.g. “Murugan fifty thousand”',
+    voiceUnsupported: 'Voice typing does not work in this browser. Please try Chrome on the phone.',
+    voiceError: 'Could not hear. Please try again.',
+    search: 'Search',
+    searchPlaceholder: 'Search name or note',
+    searchResults: 'Search results',
+    noSearch: 'No entries for this search',
+    vsYesterday: 'vs yesterday',
+    sameAsYesterday: 'Same as yesterday',
+    filterToday: 'Today',
+    filterWeek: 'This week',
+    filterMonth: 'This month',
+    filteredSummary: 'Selected period report',
+    dailyByCategory: 'Daily expenses by category (this month)',
+    last7Days: 'Daily expenses, last 7 days',
+    categoriesDaily: {
+      food: '🍚 Food',
+      tea: '☕ Tea / coffee',
+      travel: '🚌 Travel',
+      petrol: '⛽ Petrol',
+      medicine: '💊 Medicine',
+      home: '🏠 Home',
+      mobile: '📱 Mobile recharge',
+      other: 'Other',
+    } as Record<DailyCategory, string>,
     categoriesOut: {
       paddy: 'Paddy purchase',
       transport: 'Transport',
@@ -267,7 +362,20 @@ const t = {
       advance: 'Advance',
       other: 'Other',
     } as Record<InCategory, string>,
-    reportTitle: 'Nel Kanakku Report',
+    assistantTitle: "🤝 Today's Assistant",
+    assistantGreeting: "Vanakkam! Here is today's summary:",
+    listen: '🔊 Listen',
+    stopListen: '⏹ Stop',
+    quickVoice: '🎤 Speak to add',
+    pendingPeople: 'People with pending balance',
+    noPending: 'No pending balances ✓',
+    reminders: 'Reminders',
+    remNoEntry: 'No entry added today yet. Please record money received or spent.',
+    remStockLow: 'Paddy stock is low. Plan to buy more paddy.',
+    remLorryCharge: 'Please check the recent lorry charge is paid:',
+    remAllGood: 'Everything looks good ✓',
+    speechUnsupported: 'Voice reading does not work in this browser.',
+    reportTitle: 'S.P.S Nel Kanakku Report',
     inWord: 'Money in',
     outWord: 'Money out',
   },
@@ -277,6 +385,67 @@ function todayStr(): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function addDays(dateStr: string, days: number): string {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const NUMBER_WORDS: Record<string, number> = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
+  sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+  'ஒன்று': 1, 'ஒரு': 1, 'இரண்டு': 2, 'ரெண்டு': 2, 'மூன்று': 3, 'மூணு': 3, 'நான்கு': 4, 'நாலு': 4,
+  'ஐந்து': 5, 'அஞ்சு': 5, 'ஆறு': 6, 'ஏழு': 7, 'எட்டு': 8, 'ஒன்பது': 9, 'பத்து': 10,
+  'பதினொன்று': 11, 'பன்னிரண்டு': 12, 'பதிமூன்று': 13, 'பதினான்கு': 14, 'பதினைந்து': 15,
+  'பதினாறு': 16, 'பதினேழு': 17, 'பதினெட்டு': 18, 'பத்தொன்பது': 19,
+  'இருபது': 20, 'முப்பது': 30, 'நாற்பது': 40, 'ஐம்பது': 50, 'அறுபது': 60,
+  'எழுபது': 70, 'எண்பது': 80, 'தொண்ணூறு': 90,
+  'நூறு': 100, 'இருநூறு': 200, 'முந்நூறு': 300, 'நானூறு': 400, 'ஐந்நூறு': 500,
+  'அறுநூறு': 600, 'எழுநூறு': 700, 'எண்ணூறு': 800, 'தொள்ளாயிரம்': 900,
+};
+const MULTIPLIERS: Record<string, number> = {
+  hundred: 100, thousand: 1000, lakh: 100000, lakhs: 100000, crore: 10000000,
+  'ஆயிரம்': 1000, 'லட்சம்': 100000, 'லட்ச': 100000, 'கோடி': 10000000,
+};
+const CURRENCY_WORDS = new Set(['rupees', 'rupee', 'rs', '₹', 'ரூபாய்', 'ரூபா']);
+
+function parseSpokenAmount(text: string): { amount?: number; rest: string } {
+  const normalized = text
+    .replace(/[௦-௯]/g, (ch) => String('௦௧௨௩௪௫௬௭௮௯'.indexOf(ch)))
+    .replace(/,/g, '');
+  const digitMatch = normalized.match(/\d+(?:\.\d+)?/);
+  if (digitMatch) {
+    const rest = normalized.replace(digitMatch[0], ' ').split(/\s+/).filter((w) => w && !CURRENCY_WORDS.has(w.toLowerCase())).join(' ').trim();
+    return { amount: Number(digitMatch[0]), rest };
+  }
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+  let total = 0;
+  let current = 0;
+  let found = false;
+  const restTokens: string[] = [];
+  for (const raw of tokens) {
+    const tok = raw.toLowerCase().replace(/[.,!?]/g, '');
+    if (CURRENCY_WORDS.has(tok)) continue;
+    if (tok in NUMBER_WORDS) {
+      found = true;
+      const v = NUMBER_WORDS[tok];
+      current = v >= 100 ? (current || 1) * v : current + v;
+    } else if (tok in MULTIPLIERS) {
+      found = true;
+      const m = MULTIPLIERS[tok];
+      if (m === 100) current = (current || 1) * 100;
+      else { total += (current || 1) * m; current = 0; }
+    } else {
+      restTokens.push(raw);
+    }
+  }
+  const amount = total + current;
+  return found && amount > 0 ? { amount, rest: restTokens.join(' ').trim() } : { rest: text.trim() };
 }
 
 function uid(): string {
@@ -305,13 +474,59 @@ function loadStore(): Store {
       return {
         entries: Array.isArray(parsed.entries) ? parsed.entries : [],
         stock: Array.isArray(parsed.stock) ? parsed.stock : [],
+        dailyExpenses: Array.isArray(parsed.dailyExpenses) ? parsed.dailyExpenses : [],
         lang: parsed.lang === 'en' ? 'en' : 'ta',
       };
     }
   } catch {
     // corrupted storage -> start fresh
   }
-  return { entries: [], stock: [], lang: 'ta' };
+  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta' };
+}
+
+
+function SpsLogo() {
+  const grains = [0, 1, 2, 3, 4, 5];
+  return (
+    <svg className="sps-logo" viewBox="0 0 140 140" role="img" aria-label="S.P.S logo">
+      <defs>
+        <linearGradient id="spsShield" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1f7a3d" />
+          <stop offset="55%" stopColor="#14532a" />
+          <stop offset="100%" stopColor="#0b3319" />
+        </linearGradient>
+        <linearGradient id="spsGold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffe9a3" />
+          <stop offset="55%" stopColor="#e8b84b" />
+          <stop offset="100%" stopColor="#b8860b" />
+        </linearGradient>
+      </defs>
+      <path d="M70 6 L122 20 V68 C122 102 100 124 70 134 C40 124 18 102 18 68 V20 Z" fill="url(#spsShield)" stroke="url(#spsGold)" strokeWidth="5" />
+      <path d="M70 15 L113 27 V68 C113 96 95 115 70 124 C45 115 27 96 27 68 V27 Z" fill="none" stroke="#f2cd72" strokeWidth="1.6" opacity="0.75" />
+      {grains.map((i) => {
+        const y = 108 - i * 13;
+        const x = 34 - Math.sin(i * 0.55) * 4;
+        return (
+          <g key={`l${i}`}>
+            <ellipse cx={x} cy={y} rx="10" ry="4.6" fill={i % 2 ? '#e8b84b' : '#f2cd72'} transform={`rotate(${-52 + i * 7} ${x} ${y})`} />
+            <ellipse cx={140 - x} cy={y} rx="10" ry="4.6" fill={i % 2 ? '#f2cd72' : '#e8b84b'} transform={`rotate(${52 - i * 7} ${140 - x} ${y})`} />
+          </g>
+        );
+      })}
+      <path d="M36 114 C30 84 32 58 42 36" stroke="#d9a441" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M104 114 C110 84 108 58 98 36" stroke="#d9a441" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <g transform="translate(70 34)">
+        <path d="M0 14 C0 4 0 -4 0 -12" stroke="#f2cd72" strokeWidth="3" strokeLinecap="round" />
+        <ellipse cx="-7" cy="-4" rx="7" ry="3.4" fill="#f2cd72" transform="rotate(-38 -7 -4)" />
+        <ellipse cx="7" cy="-4" rx="7" ry="3.4" fill="#e8b84b" transform="rotate(38 7 -4)" />
+        <ellipse cx="-6" cy="5" rx="7" ry="3.4" fill="#e8b84b" transform="rotate(-38 -6 5)" />
+        <ellipse cx="6" cy="5" rx="7" ry="3.4" fill="#f2cd72" transform="rotate(38 6 5)" />
+      </g>
+      <text x="70" y="86" textAnchor="middle" fontFamily="Georgia, 'Times New Roman', serif" fontSize="31" fontWeight="800" letterSpacing="1" fill="url(#spsGold)">S.P.S</text>
+      <path d="M46 98 H94" stroke="#f2cd72" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="70" cy="108" r="3.4" fill="#f2cd72" />
+    </svg>
+  );
 }
 
 function PaddyArt() {
@@ -340,12 +555,81 @@ function PaddyArt() {
   );
 }
 
+function MicButton(props: {
+  lang: Lang;
+  label: string;
+  big?: boolean;
+  onText: (text: string) => void;
+  onError: (msg: string) => void;
+}) {
+  const L = t[props.lang];
+  const [listening, setListening] = useState(false);
+  const start = () => {
+    const w = window as unknown as Record<string, unknown>;
+    const Ctor = (w.SpeechRecognition || w.webkitSpeechRecognition) as
+      | (new () => {
+          lang: string;
+          interimResults: boolean;
+          maxAlternatives: number;
+          onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+          onerror: (() => void) | null;
+          onend: (() => void) | null;
+          start: () => void;
+        })
+      | undefined;
+    if (!Ctor) {
+      props.onError(L.voiceUnsupported);
+      return;
+    }
+    try {
+      const rec = new Ctor();
+      rec.lang = props.lang === 'ta' ? 'ta-IN' : 'en-IN';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (ev) => {
+        const text = ev.results?.[0]?.[0]?.transcript?.trim();
+        if (text) props.onText(text);
+      };
+      rec.onerror = () => { setListening(false); props.onError(L.voiceError); };
+      rec.onend = () => setListening(false);
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+      props.onError(L.voiceUnsupported);
+    }
+  };
+  return (
+    <button
+      type="button"
+      className={`mic-btn${props.big ? ' big' : ''}${listening ? ' listening' : ''}`}
+      onClick={start}
+      aria-label={props.label}
+    >
+      {listening ? L.listening : props.label}
+    </button>
+  );
+}
+
+function Trend(props: { lang: Lang; today: number; yesterday: number }) {
+  const L = t[props.lang];
+  const diff = props.today - props.yesterday;
+  if (diff === 0) return <div className="trend flat">➖ {L.sameAsYesterday}</div>;
+  return (
+    <div className={`trend ${diff > 0 ? 'up' : 'down'}`}>
+      {diff > 0 ? '▲' : '▼'} {fmt(Math.abs(diff))} {L.vsYesterday}
+    </div>
+  );
+}
+
 export default function App() {
   const [store, setStore] = useState<Store>(loadStore);
   const [page, setPage] = useState<Page>('home');
-  const [addTab, setAddTab] = useState<'in' | 'out' | 'stock'>('in');
+  const [addTab, setAddTab] = useState<'in' | 'out' | 'stock' | 'daily'>('in');
+  const [search, setSearch] = useState('');
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [toast, setToast] = useState('');
+  const [speaking, setSpeaking] = useState(false);
 
   const lang = store.lang;
   const L = t[lang];
@@ -372,15 +656,22 @@ export default function App() {
     const sum = (list: Entry[]) => list.reduce((a, e) => a + e.amount, 0);
     const ins = store.entries.filter((e) => e.type === 'in');
     const outs = store.entries.filter((e) => e.type === 'out');
+    const yesterday = addDays(today, -1);
+    const dailySum = (list: DailyExpense[]) => list.reduce((a, e) => a + e.amount, 0);
     return {
       todayIn: sum(ins.filter((e) => e.date === today)),
       todayOut: sum(outs.filter((e) => e.date === today)),
+      yesterdayIn: sum(ins.filter((e) => e.date === yesterday)),
+      yesterdayOut: sum(outs.filter((e) => e.date === yesterday)),
       monthIn: sum(ins.filter((e) => e.date.startsWith(monthPrefix))),
       monthOut: sum(outs.filter((e) => e.date.startsWith(monthPrefix))),
       totalIn: sum(ins),
       totalOut: sum(outs),
+      todayDaily: dailySum(store.dailyExpenses.filter((e) => e.date === today)),
+      yesterdayDaily: dailySum(store.dailyExpenses.filter((e) => e.date === yesterday)),
+      monthDaily: dailySum(store.dailyExpenses.filter((e) => e.date.startsWith(monthPrefix))),
     };
-  }, [store.entries, today, monthPrefix]);
+  }, [store.entries, store.dailyExpenses, today, monthPrefix]);
 
   const balance = sums.totalIn - sums.totalOut;
 
@@ -434,6 +725,25 @@ export default function App() {
     [store.stock],
   );
 
+  const sortedDaily = useMemo(
+    () => [...store.dailyExpenses].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+    [store.dailyExpenses],
+  );
+
+  const searchQuery = search.trim().toLowerCase();
+  const searchEntries = searchQuery
+    ? sortedEntries.filter((e) =>
+        `${e.person} ${e.note} ${e.category}`.toLowerCase().includes(searchQuery))
+    : [];
+  const searchDaily = searchQuery
+    ? sortedDaily.filter((e) =>
+        `${e.note} ${L.categoriesDaily[e.category] ?? ''}`.toLowerCase().includes(searchQuery))
+    : [];
+  const searchStock = searchQuery
+    ? sortedStock.filter((e) =>
+        `${e.person} ${e.note} ${e.paddyType ? paddyTypeLabel(e.paddyType, lang) : ''}`.toLowerCase().includes(searchQuery))
+    : [];
+
   const people = useMemo(() => {
     const map = new Map<string, { name: string; received: number; sent: number; entries: Entry[] }>();
     for (const e of sortedEntries) {
@@ -461,6 +771,27 @@ export default function App() {
     if (!window.confirm(L.confirmDelete)) return;
     setStore((s) => ({ ...s, stock: s.stock.filter((e) => e.id !== id) }));
   };
+
+  const deleteDaily = (id: string) => {
+    if (!window.confirm(L.confirmDelete)) return;
+    setStore((s) => ({ ...s, dailyExpenses: s.dailyExpenses.filter((e) => e.id !== id) }));
+  };
+
+  const dailyRow = (e: DailyExpense) => (
+    <li key={e.id} className="entry daily">
+      <div className="entry-main">
+        <div className="entry-person">{L.categoriesDaily[e.category] ?? L.categoriesDaily.other}</div>
+        <div className="entry-meta">
+          {fmtDate(e.date, lang)} · {L.dailyExpense}
+          {e.note ? ` · ${e.note}` : ''}
+        </div>
+      </div>
+      <div className="entry-amount daily">− {fmt(e.amount)}</div>
+      <button type="button" className="delete-btn" aria-label={L.delete} onClick={() => deleteDaily(e.id)}>
+        🗑
+      </button>
+    </li>
+  );
 
   const entryRow = (e: Entry) => (
     <li key={e.id} className={`entry ${e.type}`}>
@@ -536,12 +867,63 @@ export default function App() {
     </li>
   );
 
+  const pendingPeople = people
+    .map((person) => ({ ...person, net: person.received - person.sent }))
+    .filter((person) => person.net !== 0)
+    .sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
+    .slice(0, 3);
+  const hasEntryToday =
+    store.entries.some((e) => e.date === today) ||
+    store.dailyExpenses.some((e) => e.date === today) ||
+    store.stock.some((e) => e.date === today);
+  const recentLorryCharge = lorryTrips
+    .filter((trip) => trip.lorry.charge && trip.date >= addDays(today, -7))
+    .reduce((sum, trip) => sum + (trip.lorry.charge ?? 0), 0);
+  const assistantReminders: string[] = [];
+  if (!hasEntryToday) assistantReminders.push(L.remNoEntry);
+  if (store.stock.length > 0 && stockNow.bags <= 20) assistantReminders.push(L.remStockLow);
+  if (recentLorryCharge > 0) assistantReminders.push(`${L.remLorryCharge} ${fmt(recentLorryCharge)}`);
+  if (assistantReminders.length === 0) assistantReminders.push(L.remAllGood);
+  const assistantLines = [
+    `${L.todayIn}: ${fmt(sums.todayIn)}`,
+    `${L.todayOut}: ${fmt(sums.todayOut)}`,
+    `${L.todayDaily}: ${fmt(sums.todayDaily)}`,
+    `${L.balance}: ${fmt(balance)}`,
+    `${L.currentStock}: ${stockNow.bags} ${L.bags}${stockNow.kg ? `, ${stockNow.kg} ${L.kg}` : ''}`,
+  ];
+  const speakSummary = () => {
+    if (!('speechSynthesis' in window)) {
+      setToast(L.speechUnsupported);
+      return;
+    }
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    const pendingText = pendingPeople.length
+      ? `${L.pendingPeople}: ${pendingPeople.map((person) => `${person.name}, ${fmt(Math.abs(person.net))}`).join('. ')}`
+      : L.noPending;
+    const text = [L.assistantGreeting, ...assistantLines, pendingText, `${L.reminders}: ${assistantReminders.join(' ')}`].join('. ');
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
+    utterance.rate = 0.92;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    window.speechSynthesis.cancel();
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
+
   return (
     <div className="app">
       <header className="header">
-        <div className="header-text">
-          <h1>{L.appName}</h1>
-          <p>{L.subtitle}</p>
+        <div className="header-brand">
+          <SpsLogo />
+          <div className="header-text">
+            <h1>{L.appName}</h1>
+            <p>{L.subtitle}</p>
+          </div>
         </div>
         <PaddyArt />
         <button
@@ -557,6 +939,44 @@ export default function App() {
       <main className="main">
         {page === 'home' && (
           <>
+            <section className="assistant-card">
+              <h2 className="assistant-title">{L.assistantTitle}</h2>
+              <p className="assistant-greeting">{L.assistantGreeting}</p>
+              <ul className="assistant-lines">
+                {assistantLines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <div className="assistant-subtitle">{L.pendingPeople}</div>
+              {pendingPeople.length === 0 ? (
+                <p className="assistant-ok">{L.noPending}</p>
+              ) : (
+                <ul className="assistant-people">
+                  {pendingPeople.map((person) => (
+                    <li key={person.name}>
+                      <span>{person.name}</span>
+                      <strong>{fmt(Math.abs(person.net))}</strong>
+                      <small>{person.net > 0 ? L.netReceivedMore : L.netSentMore}</small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="assistant-subtitle">🔔 {L.reminders}</div>
+              <ul className="assistant-reminders">
+                {assistantReminders.map((reminder) => (
+                  <li key={reminder}>{reminder}</li>
+                ))}
+              </ul>
+              <div className="assistant-actions">
+                <button type="button" className="big-btn listen-btn" onClick={speakSummary}>
+                  {speaking ? L.stopListen : L.listen}
+                </button>
+                <button type="button" className="big-btn voice-quick-btn" onClick={() => { setAddTab('in'); setPage('add'); }}>
+                  {L.quickVoice}
+                </button>
+              </div>
+            </section>
+
             <section className="balance-card">
               <div className="balance-label">{L.balance}</div>
               <div className="balance-value">{fmt(balance)}</div>
@@ -566,10 +986,12 @@ export default function App() {
               <div className="stat in">
                 <div className="stat-label">⬇ {L.todayIn}</div>
                 <div className="stat-value">{fmt(sums.todayIn)}</div>
+                <Trend lang={lang} today={sums.todayIn} yesterday={sums.yesterdayIn} />
               </div>
               <div className="stat out">
                 <div className="stat-label">⬆ {L.todayOut}</div>
                 <div className="stat-value">{fmt(sums.todayOut)}</div>
+                <Trend lang={lang} today={sums.todayOut} yesterday={sums.yesterdayOut} />
               </div>
               <div className="stat in">
                 <div className="stat-label">{L.monthIn}</div>
@@ -579,6 +1001,18 @@ export default function App() {
                 <div className="stat-label">{L.monthOut}</div>
                 <div className="stat-value">{fmt(sums.monthOut)}</div>
               </div>
+            </section>
+
+            <section className="daily-card">
+              <div className="daily-card-main">
+                <div className="stat-label">🧾 {L.todayDaily}</div>
+                <div className="daily-value">{fmt(sums.todayDaily)}</div>
+                <Trend lang={lang} today={sums.todayDaily} yesterday={sums.yesterdayDaily} />
+                <div className="daily-month">{L.monthDaily}: {fmt(sums.monthDaily)}</div>
+              </div>
+              <button type="button" className="big-btn daily-btn" onClick={() => { setAddTab('daily'); setPage('add'); }}>
+                ＋ {L.addDaily}
+              </button>
             </section>
 
             <section className="stock-card">
@@ -612,11 +1046,48 @@ export default function App() {
               </button>
             </div>
 
-            <h2 className="section-title">{L.recent}</h2>
-            {sortedEntries.length === 0 ? (
-              <p className="empty">{L.noEntries}</p>
+            <div className="search-box">
+              <label htmlFor="entry-search">🔍 {L.search}</label>
+              <input
+                id="entry-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={L.searchPlaceholder}
+                autoComplete="off"
+              />
+              {search && (
+                <button type="button" className="clear-search" onClick={() => setSearch('')} aria-label="✕">✕</button>
+              )}
+            </div>
+
+            {searchQuery ? (
+              <>
+                <h2 className="section-title">{L.searchResults}</h2>
+                {searchEntries.length + searchDaily.length + searchStock.length === 0 ? (
+                  <p className="empty">{L.noSearch}</p>
+                ) : (
+                  <ul className="entry-list">
+                    {searchEntries.map(entryRow)}
+                    {searchDaily.map(dailyRow)}
+                    {searchStock.map(stockRow)}
+                  </ul>
+                )}
+              </>
             ) : (
-              <ul className="entry-list">{sortedEntries.slice(0, 15).map(entryRow)}</ul>
+              <>
+                <h2 className="section-title">{L.recent}</h2>
+                {sortedEntries.length === 0 ? (
+                  <p className="empty">{L.noEntries}</p>
+                ) : (
+                  <ul className="entry-list">{sortedEntries.slice(0, 15).map(entryRow)}</ul>
+                )}
+                {sortedDaily.length > 0 && (
+                  <>
+                    <h2 className="section-title">🧾 {L.recentDaily}</h2>
+                    <ul className="entry-list">{sortedDaily.slice(0, 8).map(dailyRow)}</ul>
+                  </>
+                )}
+              </>
             )}
 
             {sortedStock.length > 0 && (
@@ -643,6 +1114,11 @@ export default function App() {
             peopleNames={people.map((p) => p.name)}
             onSaveEntry={(e) => {
               setStore((s) => ({ ...s, entries: [e, ...s.entries] }));
+              setToast(L.saved);
+              setPage('home');
+            }}
+            onSaveDaily={(d) => {
+              setStore((prev) => ({ ...prev, dailyExpenses: [d, ...prev.dailyExpenses] }));
               setToast(L.saved);
               setPage('home');
             }}
@@ -702,6 +1178,7 @@ export default function App() {
             stockByType={stockByType}
             lorryTrips={lorryTrips}
             entries={store.entries}
+            dailyExpenses={store.dailyExpenses}
             monthPrefix={monthPrefix}
             onToast={setToast}
             store={store}
@@ -735,10 +1212,11 @@ export default function App() {
 
 function AddPage(props: {
   lang: Lang;
-  tab: 'in' | 'out' | 'stock';
-  setTab: (tab: 'in' | 'out' | 'stock') => void;
+  tab: 'in' | 'out' | 'stock' | 'daily';
+  setTab: (tab: 'in' | 'out' | 'stock' | 'daily') => void;
   peopleNames: string[];
   onSaveEntry: (e: Entry) => void;
+  onSaveDaily: (d: DailyExpense) => void;
   onSaveStock: (s: StockEntry) => void;
   onError: (msg: string) => void;
 }) {
@@ -761,6 +1239,7 @@ function AddPage(props: {
   const [fromPlace, setFromPlace] = useState('');
   const [toPlace, setToPlace] = useState('');
   const [lorryCharge, setLorryCharge] = useState('');
+  const [dailyCategory, setDailyCategory] = useState<DailyCategory>('food');
 
   const chosenPaddyType = customType.trim() || paddyType || undefined;
   const buildLorry = (): LorryInfo | undefined => {
@@ -827,6 +1306,62 @@ function AddPage(props: {
     </fieldset>
   );
 
+  const voiceToMoney = (text: string) => {
+    const { amount: spoken, rest } = parseSpokenAmount(text);
+    if (spoken) setAmount(String(spoken));
+    if (rest) {
+      if (!person.trim()) setPerson(rest);
+      else setNote((n) => (n ? `${n} ${rest}` : rest));
+    }
+  };
+  const voiceToDaily = (text: string) => {
+    const { amount: spoken, rest } = parseSpokenAmount(text);
+    if (spoken) setAmount(String(spoken));
+    const lower = text.toLowerCase();
+    const guess: [DailyCategory, string[]][] = [
+      ['tea', ['tea', 'coffee', 'டீ', 'காபி']],
+      ['petrol', ['petrol', 'diesel', 'பெட்ரோல்', 'டீசல்']],
+      ['medicine', ['medicine', 'medical', 'மருந்து']],
+      ['travel', ['bus', 'travel', 'auto', 'பஸ்', 'பயணம்', 'ஆட்டோ']],
+      ['mobile', ['recharge', 'mobile', 'ரீசார்ஜ்', 'மொபைல்']],
+      ['food', ['food', 'rice', 'tiffin', 'சாப்பாடு', 'சாப்பிட']],
+      ['home', ['home', 'house', 'வீடு']],
+    ];
+    for (const [cat, words] of guess) {
+      if (words.some((w) => lower.includes(w))) { setDailyCategory(cat); break; }
+    }
+    if (rest) setNote((n) => (n ? `${n} ${rest}` : rest));
+  };
+  const voiceToStock = (text: string) => {
+    const { amount: spoken, rest } = parseSpokenAmount(text);
+    if (spoken && !bags) setBags(String(spoken));
+    if (rest) {
+      if (!person.trim()) setPerson(rest);
+      else setNote((n) => (n ? `${n} ${rest}` : rest));
+    }
+  };
+  const voiceToNote = (text: string) => {
+    const { amount: spoken, rest } = parseSpokenAmount(text);
+    if (spoken && props.tab !== 'stock') setAmount(String(spoken));
+    const fill = rest || text;
+    setNote((n) => (n ? `${n} ${fill}` : fill));
+  };
+
+  const saveDaily = () => {
+    const amt = Number(amount);
+    if (!amt || amt <= 0) {
+      props.onError(L.fillAmount);
+      return;
+    }
+    props.onSaveDaily({
+      id: uid(),
+      category: dailyCategory,
+      amount: amt,
+      date,
+      note: note.trim(),
+    });
+  };
+
   const saveMoney = () => {
     const amt = Number(amount);
     if (!person.trim() || !amt || amt <= 0) {
@@ -881,6 +1416,9 @@ function AddPage(props: {
         <button type="button" className={props.tab === 'stock' ? 'tab active stock' : 'tab stock'} onClick={() => props.setTab('stock')}>
           🌾 {L.stockTab}
         </button>
+        <button type="button" className={props.tab === 'daily' ? 'tab active daily' : 'tab daily'} onClick={() => props.setTab('daily')}>
+          🧾 {L.dailyExpense}
+        </button>
       </div>
 
       <form
@@ -888,10 +1426,47 @@ function AddPage(props: {
         onSubmit={(ev) => {
           ev.preventDefault();
           if (props.tab === 'stock') saveStock();
+          else if (props.tab === 'daily') saveDaily();
           else saveMoney();
         }}
       >
-        {props.tab !== 'stock' ? (
+        <div className="voice-bar">
+          <MicButton
+            lang={props.lang}
+            label={L.voiceAdd}
+            big
+            onText={props.tab === 'daily' ? voiceToDaily : props.tab === 'stock' ? voiceToStock : voiceToMoney}
+            onError={props.onError}
+          />
+          <div className="voice-hint">{L.voiceHint}</div>
+        </div>
+
+        {props.tab === 'daily' ? (
+          <>
+            <div className="field-label">{L.category}</div>
+            <div className="chip-row">
+              {(Object.keys(L.categoriesDaily) as DailyCategory[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={dailyCategory === c ? 'chip active' : 'chip'}
+                  onClick={() => setDailyCategory(c)}
+                >
+                  {L.categoriesDaily[c]}
+                </button>
+              ))}
+            </div>
+            <label>
+              {L.amount}
+              <input
+                value={amount}
+                onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+                inputMode="decimal"
+                placeholder="0"
+              />
+            </label>
+          </>
+        ) : props.tab !== 'stock' ? (
           <>
             <label>
               {props.tab === 'in' ? L.fromWhom : L.toWhom}
@@ -1005,6 +1580,7 @@ function AddPage(props: {
           {L.note}
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={L.notePlaceholder} />
         </label>
+        <MicButton lang={props.lang} label={L.voiceNote} onText={voiceToNote} onError={props.onError} />
 
         <button type="submit" className={`save-btn ${props.tab}`}>
           {L.save}
@@ -1016,18 +1592,55 @@ function AddPage(props: {
 
 function ReportPage(props: {
   lang: Lang;
-  sums: { todayIn: number; todayOut: number; monthIn: number; monthOut: number; totalIn: number; totalOut: number };
+  sums: {
+    todayIn: number; todayOut: number; yesterdayIn: number; yesterdayOut: number;
+    monthIn: number; monthOut: number; totalIn: number; totalOut: number;
+    todayDaily: number; yesterdayDaily: number; monthDaily: number;
+  };
   balance: number;
   stockNow: { bags: number; kg: number };
   stockByType: { type: string; bags: number; kg: number }[];
   lorryTrips: LorryTrip[];
   entries: Entry[];
+  dailyExpenses: DailyExpense[];
   monthPrefix: string;
   onToast: (msg: string) => void;
   store: Store;
 }) {
   const L = t[props.lang];
   const { sums, balance, stockNow } = props;
+  const [filter, setFilter] = useState<'today' | 'week' | 'month'>('month');
+  const today = todayStr();
+  const rangeStart = filter === 'today' ? today : filter === 'week' ? addDays(today, -6) : `${props.monthPrefix}-01`;
+  const inRange = (date: string) => date >= rangeStart && date <= today;
+  const filteredIn = props.entries.filter((e) => e.type === 'in' && inRange(e.date)).reduce((a, e) => a + e.amount, 0);
+  const filteredOut = props.entries.filter((e) => e.type === 'out' && inRange(e.date)).reduce((a, e) => a + e.amount, 0);
+  const filteredDaily = props.dailyExpenses.filter((e) => inRange(e.date)).reduce((a, e) => a + e.amount, 0);
+
+  const dailyByCategory = useMemo(() => {
+    const map = new Map<DailyCategory, number>();
+    for (const e of props.dailyExpenses) {
+      if (!e.date.startsWith(props.monthPrefix)) continue;
+      map.set(e.category, (map.get(e.category) ?? 0) + e.amount);
+    }
+    return [...map.entries()].sort((a, b) => b[1] - a[1]);
+  }, [props.dailyExpenses, props.monthPrefix]);
+
+  const last7 = useMemo(() => {
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(todayStr(), i - 6);
+      const total = props.dailyExpenses.filter((e) => e.date === date).reduce((a, e) => a + e.amount, 0);
+      const d = new Date(date + 'T00:00:00');
+      return {
+        date,
+        total,
+        label: d.toLocaleDateString(props.lang === 'ta' ? 'ta-IN' : 'en-IN', { weekday: 'short' }),
+        day: d.getDate(),
+      };
+    });
+  }, [props.dailyExpenses, props.lang]);
+  const last7Max = Math.max(1, ...last7.map((d) => d.total));
+  const dailyCatMax = Math.max(1, ...dailyByCategory.map(([, amt]) => amt));
 
   const byCategory = useMemo(() => {
     const map = new Map<OutCategory, number>();
@@ -1048,6 +1661,8 @@ function ReportPage(props: {
     `⬇ ${L.inWord}: ${fmt(sums.monthIn)}`,
     `⬆ ${L.outWord}: ${fmt(sums.monthOut)}`,
     `${L.balance}: ${fmt(balance)}`,
+    `🧾 ${L.todayDaily}: ${fmt(sums.todayDaily)}`,
+    `🧾 ${L.monthDaily}: ${fmt(sums.monthDaily)}`,
     `${L.currentStock}: ${stockNow.bags} ${L.bags}${stockNow.kg ? ` (${stockNow.kg} ${L.kg})` : ''}`,
     ...(props.stockByType.length
       ? [
@@ -1107,6 +1722,62 @@ function ReportPage(props: {
 
   return (
     <>
+      <div className="chip-row filter-row">
+        {(['today', 'week', 'month'] as const).map((f) => (
+          <button
+            key={f}
+            type="button"
+            className={filter === f ? 'chip active' : 'chip'}
+            onClick={() => setFilter(f)}
+          >
+            {f === 'today' ? L.filterToday : f === 'week' ? L.filterWeek : L.filterMonth}
+          </button>
+        ))}
+      </div>
+
+      <section className="report-card">
+        <h2>{L.filteredSummary}</h2>
+        <div className="report-subtitle-label">{L.businessMoney}</div>
+        <div className="report-row in"><span>⬇ {L.inWord}</span><strong>{fmt(filteredIn)}</strong></div>
+        <div className="report-row out"><span>⬆ {L.outWord}</span><strong>{fmt(filteredOut)}</strong></div>
+        <div className="report-row net"><span>{L.netPending}</span><strong>{fmt(filteredIn - filteredOut)}</strong></div>
+        <div className="report-subtitle-label">🧾 {L.personalDaily}</div>
+        <div className="report-row daily"><span>{L.dailyExpense}</span><strong>{fmt(filteredDaily)}</strong></div>
+      </section>
+
+      <section className="report-card">
+        <h2>🧾 {L.last7Days}</h2>
+        <div className="bar-chart" role="img" aria-label={L.last7Days}>
+          {last7.map((d) => (
+            <div key={d.date} className="bar-col">
+              <div className="bar-amount">{d.total ? fmt(d.total) : ''}</div>
+              <div className="bar-track">
+                <div className="bar-fill" style={{ height: `${Math.max(d.total ? 8 : 0, (d.total / last7Max) * 100)}%` }} />
+              </div>
+              <div className="bar-label">{d.label}</div>
+              <div className="bar-day">{d.day}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {dailyByCategory.length > 0 && (
+        <section className="report-card">
+          <h2>🧾 {L.dailyByCategory}</h2>
+          {dailyByCategory.map(([c, amt]) => (
+            <div key={c} className="cat-bar-row">
+              <div className="cat-bar-head">
+                <span>{L.categoriesDaily[c]}</span>
+                <strong>{fmt(amt)}</strong>
+              </div>
+              <div className="cat-bar-track">
+                <div className="cat-bar-fill" style={{ width: `${Math.max(4, (amt / dailyCatMax) * 100)}%` }} />
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
       {block(L.dailySummary, sums.todayIn, sums.todayOut)}
       {block(L.monthlySummary, sums.monthIn, sums.monthOut)}
       {block(L.allTime, sums.totalIn, sums.totalOut)}

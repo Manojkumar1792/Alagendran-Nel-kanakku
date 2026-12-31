@@ -1,4 +1,4 @@
-# நெல் கணக்கு · Nel Kanakku
+# S.P.S · நெல் கணக்கு · Nel Kanakku
 
 Paddy Trade Ledger — a simple Tamil + English ledger app for paddy (nel) trade:
 money received, money sent / expenses, person-wise accounts, paddy bag stock,
