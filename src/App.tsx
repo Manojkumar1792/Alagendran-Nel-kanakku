@@ -547,32 +547,6 @@ function SpsLogo() {
   );
 }
 
-function PaddyArt() {
-  const stalks = [0, 1, 2, 3, 4];
-  return (
-    <svg className="paddy-art" viewBox="0 0 200 90" aria-hidden="true" focusable="false">
-      <ellipse cx="100" cy="86" rx="96" ry="8" fill="#123d1d" opacity="0.55" />
-      {stalks.map((i) => {
-        const x = 34 + i * 33;
-        const lean = (i - 2) * 7;
-        return (
-          <g key={i} transform={`rotate(${lean} ${x} 86)`}>
-            <path d={`M${x} 86 C ${x - 3} 58, ${x + 3} 34, ${x} 12`} stroke="#d9a441" strokeWidth="3.5" fill="none" strokeLinecap="round" />
-            {[18, 30, 42, 54].map((y, j) => (
-              <g key={y}>
-                <ellipse cx={x - 8} cy={y} rx="8" ry="4" fill={j % 2 ? '#e8b84b' : '#f2cd72'} transform={`rotate(-38 ${x - 8} ${y})`} />
-                <ellipse cx={x + 8} cy={y + 5} rx="8" ry="4" fill={j % 2 ? '#f2cd72' : '#e8b84b'} transform={`rotate(38 ${x + 8} ${y + 5})`} />
-              </g>
-            ))}
-            <path d={`M${x} 86 C ${x - 16} 72, ${x - 22} 58, ${x - 24} 44`} stroke="#4c9a52" strokeWidth="4" fill="none" strokeLinecap="round" />
-            <path d={`M${x} 86 C ${x + 16} 72, ${x + 22} 58, ${x + 24} 44`} stroke="#3d8a44" strokeWidth="4" fill="none" strokeLinecap="round" />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 function MicButton(props: {
   lang: Lang;
   label: string;
@@ -944,7 +918,6 @@ export default function App() {
             <p className="header-leadership">{L.headerLeadership}</p>
           </div>
         </div>
-        <PaddyArt />
         <button
           type="button"
           className="lang-btn"
@@ -990,29 +963,22 @@ export default function App() {
                 <button type="button" className="big-btn listen-btn" onClick={speakSummary}>
                   {speaking ? L.stopListen : L.listen}
                 </button>
-                <button type="button" className="big-btn voice-quick-btn" onClick={() => { setAddTab('in'); setPage('add'); }}>
-                  {L.quickVoice}
-                </button>
               </div>
             </section>
 
-            <section className="about-card">
-              <div className="about-head">
-                <span className="about-logo"><SpsLogo /></span>
-                <h2 className="about-title">{L.aboutTitle}</h2>
-              </div>
-              <div className="leader founder">
-                <div className="leader-role">🌾 {L.founderRole}</div>
-                <div className="leader-name">{L.founderName}</div>
-                <div className="leader-line">{L.founderLine}</div>
-                <p className="leader-desc">{L.founderDesc}</p>
-              </div>
-              <div className="about-divider" aria-hidden="true"><span>◆</span></div>
-              <div className="leader md">
-                <div className="leader-role">{L.mdRole}</div>
-                <div className="leader-name">{L.mdName}</div>
-                <p className="leader-desc">{L.mdDesc}</p>
-              </div>
+            <section className="quick-actions" aria-label={L.add}>
+              <button type="button" className="qa-btn in" onClick={() => { setAddTab('in'); setPage('add'); }}>
+                <span className="qa-icon">⬇️</span><span>{L.moneyIn}</span>
+              </button>
+              <button type="button" className="qa-btn out" onClick={() => { setAddTab('out'); setPage('add'); }}>
+                <span className="qa-icon">⬆️</span><span>{L.moneyOut}</span>
+              </button>
+              <button type="button" className="qa-btn daily" onClick={() => { setAddTab('daily'); setPage('add'); }}>
+                <span className="qa-icon">🧾</span><span>{L.dailyExpense}</span>
+              </button>
+              <button type="button" className="qa-btn voice" onClick={() => { setAddTab('in'); setPage('add'); }}>
+                <span className="qa-icon">🎤</span><span>{L.quickVoice}</span>
+              </button>
             </section>
 
             <section className="balance-card">
@@ -1031,26 +997,6 @@ export default function App() {
                 <div className="stat-value">{fmt(sums.todayOut)}</div>
                 <Trend lang={lang} today={sums.todayOut} yesterday={sums.yesterdayOut} />
               </div>
-              <div className="stat in">
-                <div className="stat-label">{L.monthIn}</div>
-                <div className="stat-value">{fmt(sums.monthIn)}</div>
-              </div>
-              <div className="stat out">
-                <div className="stat-label">{L.monthOut}</div>
-                <div className="stat-value">{fmt(sums.monthOut)}</div>
-              </div>
-            </section>
-
-            <section className="daily-card">
-              <div className="daily-card-main">
-                <div className="stat-label">🧾 {L.todayDaily}</div>
-                <div className="daily-value">{fmt(sums.todayDaily)}</div>
-                <Trend lang={lang} today={sums.todayDaily} yesterday={sums.yesterdayDaily} />
-                <div className="daily-month">{L.monthDaily}: {fmt(sums.monthDaily)}</div>
-              </div>
-              <button type="button" className="big-btn daily-btn" onClick={() => { setAddTab('daily'); setPage('add'); }}>
-                ＋ {L.addDaily}
-              </button>
             </section>
 
             <section className="stock-card">
@@ -1074,15 +1020,6 @@ export default function App() {
                 </div>
               )}
             </section>
-
-            <div className="quick-add">
-              <button type="button" className="big-btn in" onClick={() => { setAddTab('in'); setPage('add'); }}>
-                ＋ {L.moneyIn}
-              </button>
-              <button type="button" className="big-btn out" onClick={() => { setAddTab('out'); setPage('add'); }}>
-                ＋ {L.moneyOut}
-              </button>
-            </div>
 
             <div className="search-box">
               <label htmlFor="entry-search">🔍 {L.search}</label>
@@ -1141,6 +1078,25 @@ export default function App() {
                 <ul className="entry-list">{lorryTrips.slice(0, 3).map(lorryTripRow)}</ul>
               </>
             )}
+            <section className="about-card">
+              <div className="about-head">
+                <span className="about-logo"><SpsLogo /></span>
+                <h2 className="about-title">{L.aboutTitle}</h2>
+              </div>
+              <div className="leader founder">
+                <div className="leader-role">🌾 {L.founderRole}</div>
+                <div className="leader-name">{L.founderName}</div>
+                <div className="leader-line">{L.founderLine}</div>
+                <p className="leader-desc">{L.founderDesc}</p>
+              </div>
+              <div className="about-divider" aria-hidden="true"><span>◆</span></div>
+              <div className="leader md">
+                <div className="leader-role">{L.mdRole}</div>
+                <div className="leader-name">{L.mdName}</div>
+                <p className="leader-desc">{L.mdDesc}</p>
+              </div>
+            </section>
+
           </>
         )}
 
