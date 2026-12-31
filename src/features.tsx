@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { VoiceMic } from './voice';
 
 export type Lang = 'ta' | 'en';
 export interface InvoiceItem { id: string; paddyType: string; bags: number; kg: number; rate: number }
@@ -291,20 +292,20 @@ export function InvoiceSection(props: {
   return (
     <div className="feature-stack">
       <div className="form feature-form">
-        <label>{L2(lang, 'வாங்குபவர் பெயர்', 'Buyer name')}<input value={buyer} onChange={(e) => setBuyer(e.target.value)} /></label>
+        <label>{L2(lang, 'வாங்குபவர் பெயர்', 'Buyer name')}<input value={buyer} onChange={(e) => setBuyer(e.target.value)} /><VoiceMic lang={lang} onText={(v) => setBuyer(v)} onError={props.onToast} /></label>
         <div className="feature-grid2">
           <label>{L2(lang, 'போன் (WhatsApp)', 'Phone (WhatsApp)')}<input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-          <label>GSTIN ({L2(lang, 'விருப்பம்', 'optional')})<input value={gstin} onChange={(e) => setGstin(e.target.value)} /></label>
+          <label>GSTIN ({L2(lang, 'விருப்பம்', 'optional')})<input value={gstin} onChange={(e) => setGstin(e.target.value)} /><VoiceMic lang={lang} onText={(v) => setGstin(v.replace(/\s/g, '').toUpperCase())} onError={props.onToast} /></label>
         </div>
         <label>{L2(lang, 'தேதி', 'Date')}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         {items.map((item, idx) => (
           <fieldset key={idx} className="lorry-fieldset">
             <legend>{L2(lang, 'பொருள்', 'Item')} {idx + 1}</legend>
-            <label>{L2(lang, 'நெல் வகை', 'Paddy type')}<input value={item.paddyType} placeholder={L2(lang, 'எ.கா. பொன்னி', 'e.g. Ponni')} onChange={(e) => setItem(idx, { paddyType: e.target.value })} /></label>
+            <label>{L2(lang, 'நெல் வகை', 'Paddy type')}<input value={item.paddyType} placeholder={L2(lang, 'எ.கா. பொன்னி', 'e.g. Ponni')} onChange={(e) => setItem(idx, { paddyType: e.target.value })} /><VoiceMic lang={lang} onText={(v) => setItem(idx, { paddyType: v })} onError={props.onToast} /></label>
             <div className="feature-grid3">
-              <label>{L2(lang, 'மூட்டை', 'Bags')}<input inputMode="decimal" value={item.bags} onChange={(e) => setItem(idx, { bags: e.target.value })} /></label>
-              <label>{L2(lang, 'கிலோ', 'Kg')}<input inputMode="decimal" value={item.kg} onChange={(e) => setItem(idx, { kg: e.target.value })} /></label>
-              <label>{L2(lang, 'விலை / கிலோ ₹', 'Rate / kg ₹')}<input inputMode="decimal" value={item.rate} onChange={(e) => setItem(idx, { rate: e.target.value })} /></label>
+              <label>{L2(lang, 'மூட்டை', 'Bags')}<input inputMode="decimal" value={item.bags} onChange={(e) => setItem(idx, { bags: e.target.value })} /><VoiceMic lang={lang} numeric onText={(v) => setItem(idx, { bags: v })} onError={props.onToast} /></label>
+              <label>{L2(lang, 'கிலோ', 'Kg')}<input inputMode="decimal" value={item.kg} onChange={(e) => setItem(idx, { kg: e.target.value })} /><VoiceMic lang={lang} numeric onText={(v) => setItem(idx, { kg: v })} onError={props.onToast} /></label>
+              <label>{L2(lang, 'விலை / கிலோ ₹', 'Rate / kg ₹')}<input inputMode="decimal" value={item.rate} onChange={(e) => setItem(idx, { rate: e.target.value })} /><VoiceMic lang={lang} numeric onText={(v) => setItem(idx, { rate: v })} onError={props.onToast} /></label>
             </div>
             {items.length > 1 && <button type="button" className="chip" onClick={() => setItems(items.filter((_, j) => j !== idx))}>🗑 {L2(lang, 'இந்த பொருள் நீக்கு', 'Remove item')}</button>}
           </fieldset>
@@ -574,10 +575,10 @@ export function HealthSection(props: {
       <div className="feature-box">
         <h3>💊 {L2(lang, 'மருந்து நினைவூட்டல் (தினமும்)', 'Medicine reminder (daily)')}</h3>
         <div className="form feature-form">
-          <label>{L2(lang, 'மருந்து பெயர்', 'Medicine name')}<input value={medName} onChange={(e) => setMedName(e.target.value)} /></label>
+          <label>{L2(lang, 'மருந்து பெயர்', 'Medicine name')}<input value={medName} onChange={(e) => setMedName(e.target.value)} /><VoiceMic lang={lang} onText={(v) => setMedName(v)} onError={props.onToast} /></label>
           <div className="feature-grid2">
             <label>{L2(lang, 'நேரம்', 'Time')}<input type="time" value={medTime} onChange={(e) => setMedTime(e.target.value)} /></label>
-            <label>{L2(lang, 'குறிப்பு', 'Note')}<input value={medNote} placeholder={L2(lang, 'எ.கா. சாப்பாட்டுக்கு பிறகு', 'e.g. after food')} onChange={(e) => setMedNote(e.target.value)} /></label>
+            <label>{L2(lang, 'குறிப்பு', 'Note')}<input value={medNote} placeholder={L2(lang, 'எ.கா. சாப்பாட்டுக்கு பிறகு', 'e.g. after food')} onChange={(e) => setMedNote(e.target.value)} /><VoiceMic lang={lang} onText={(v) => setMedNote(v)} onError={props.onToast} /></label>
           </div>
           <button type="button" className="big-btn listen-btn" onClick={() => {
             if (!medName.trim()) { props.onToast(L2(lang, 'மருந்து பெயர் போடவும்', 'Enter medicine name')); return; }
@@ -614,11 +615,11 @@ export function HealthSection(props: {
       <div className="feature-box">
         <h3>🩺 {L2(lang, 'டாக்டர் சந்திப்பு', 'Doctor appointment')}</h3>
         <div className="form feature-form">
-          <label>{L2(lang, 'டாக்டர் / காரணம்', 'Doctor / reason')}<input value={apptTitle} onChange={(e) => setApptTitle(e.target.value)} /></label>
+          <label>{L2(lang, 'டாக்டர் / காரணம்', 'Doctor / reason')}<input value={apptTitle} onChange={(e) => setApptTitle(e.target.value)} /><VoiceMic lang={lang} onText={(v) => setApptTitle(v)} onError={props.onToast} /></label>
           <div className="feature-grid3">
             <label>{L2(lang, 'தேதி', 'Date')}<input type="date" value={apptDate} onChange={(e) => setApptDate(e.target.value)} /></label>
             <label>{L2(lang, 'நேரம்', 'Time')}<input type="time" value={apptTime} onChange={(e) => setApptTime(e.target.value)} /></label>
-            <label>{L2(lang, 'இடம்', 'Place')}<input value={apptPlace} onChange={(e) => setApptPlace(e.target.value)} /></label>
+            <label>{L2(lang, 'இடம்', 'Place')}<input value={apptPlace} onChange={(e) => setApptPlace(e.target.value)} /><VoiceMic lang={lang} onText={(v) => setApptPlace(v)} onError={props.onToast} /></label>
           </div>
           <button type="button" className="big-btn listen-btn" onClick={() => {
             if (!apptTitle.trim()) { props.onToast(L2(lang, 'டாக்டர் பெயர் போடவும்', 'Enter doctor / reason')); return; }

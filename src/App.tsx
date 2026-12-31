@@ -15,6 +15,7 @@ import {
   SettingsSection, TamilCalendarSection, festivalBriefing, healthBriefing, tamilDate,
   type Appointment, type Invoice, type Medicine, type SeasonDef,
 } from './features';
+import { VoiceEntryPanel, VoiceMic, VoiceNotes, parseVoiceEntry, type ParsedVoiceEntry } from './voice';
 
 type Lang = 'ta' | 'en';
 type Page = 'home' | 'add' | 'people' | 'report' | 'house' | 'contacts' | 'documents';
@@ -1765,6 +1766,32 @@ export default function App() {
       <main className="main">
         {page === 'home' && (
           <>
+            <VoiceEntryPanel
+              lang={lang}
+              people={people.map((pp) => pp.name)}
+              onError={setToast}
+              onSave={(v: ParsedVoiceEntry) => {
+                setStore((st) => ({
+                  ...st,
+                  entries: v.amount > 0 ? [{
+                    id: uid(), type: v.dir, person: v.person || (lang === 'ta' ? 'பெயர் இல்லை' : 'No name'),
+                    amount: v.amount, date: today,
+                    category: v.dir === 'out' ? (v.bags > 0 ? 'paddy' : 'other') : 'sale',
+                    note: v.note, mode: 'cash' as Mode, paddyType: v.paddyType || undefined,
+                  }, ...st.entries] : st.entries,
+                  stock: v.bags > 0 ? [{
+                    id: uid(), dir: v.dir, bags: v.bags, kg: 0, date: today,
+                    person: v.person, note: v.note, paddyType: v.paddyType || undefined,
+                  }, ...st.stock] : st.stock,
+                }));
+                setToast(L.saved);
+              }}
+            />
+            <Fold id="home-voice-notes" lang={lang} className="plain-card" defaultOpen={false}
+              title={lang === 'ta' ? '🎙️ குரல் குறிப்புகள்' : '🎙️ Voice notes'}
+              summary={lang === 'ta' ? 'பேசி பதிவு செய்து பிறகு கேட்கலாம்' : 'Record by speaking, listen later'}>
+              <VoiceNotes lang={lang} onError={setToast} onSaved={() => setToast(L.saved)} />
+            </Fold>
             <Fold id="home-assistant" lang={lang} className="assistant-card" title={L.assistantTitle} summary={`${L.balance}: ${fmt(balance)} · ${L.todayIn}: ${fmt(sums.todayIn)} · ${L.todayOut}: ${fmt(sums.todayOut)} · ${L.currentStock}: ${stockNow.bags} ${L.bags}`}>
               <p className="assistant-greeting">{L.assistantGreeting}</p>
               <ul className="assistant-lines">
@@ -1941,7 +1968,7 @@ export default function App() {
                   onChange={(e) => setReminderText(e.target.value)}
                   placeholder={L.reminderPlaceholder}
                   aria-label={L.reminderText}
-                />
+                /><VoiceMic lang={lang} onText={(v) => setReminderText(v)} onError={setToast} />
                 <input type="date" min="1900-01-01" value={reminderDate} onChange={(e) => setReminderDate(e.target.value)} aria-label={L.date} />
                 <select value={reminderContactId} onChange={(e) => setReminderContactId(e.target.value)} aria-label={L.reminderFor}>
                   <option value="">{L.reminderFor}: {L.nobody}</option>
@@ -1987,7 +2014,7 @@ export default function App() {
                   value={rateValue}
                   onChange={(e) => setRateValue(e.target.value.replace(/[^0-9.]/g, ''))}
                   inputMode="decimal" placeholder={L.ratePerKg} aria-label={L.ratePerKg}
-                />
+                /><VoiceMic lang={lang} numeric onText={(v) => setRateValue(v)} onError={setToast} />
                 <button type="submit" className="chip active">{L.saveRate}</button>
               </form>
               {stockByType.length > 0 && (
@@ -2024,7 +2051,7 @@ export default function App() {
               <button type="button" className="qa-btn daily" onClick={() => { setAddTab('daily'); setPage('add'); }}>
                 <span className="qa-icon"><QaIcon kind="daily" /></span><span>{L.dailyExpense}</span>
               </button>
-              <button type="button" className="qa-btn voice" onClick={() => { setAddTab('in'); setPage('add'); }}>
+              <button type="button" className="qa-btn voice" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
                 <span className="qa-icon"><QaIcon kind="voice" /></span><span>{L.quickVoice}</span>
               </button>
               <button type="button" className="qa-btn old" onClick={() => { setAddTab('old'); setPage('add'); }}>
@@ -2082,7 +2109,7 @@ export default function App() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={L.searchPlaceholder}
                 autoComplete="off"
-              />
+              /><VoiceMic lang={lang} onText={(v) => setSearch(v)} onError={setToast} />
               {search && (
                 <button type="button" className="clear-search" onClick={() => setSearch('')} aria-label="✕">✕</button>
               )}
@@ -2611,7 +2638,7 @@ function HousePage(props: {
             onChange={(e) => setName(e.target.value)}
             placeholder={L.billNamePlaceholder}
             autoComplete="off"
-          />
+          /><VoiceMic lang={props.lang} onText={(v) => setName(v)} onError={props.onError} />
         </label>
         <label>
           {L.amount}
@@ -2620,7 +2647,7 @@ function HousePage(props: {
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
             inputMode="decimal"
             placeholder="0"
-          />
+          /><VoiceMic lang={props.lang} numeric onText={(v) => setAmount(v)} onError={props.onError} />
         </label>
         <label>
           {L.dueDate}
@@ -2637,11 +2664,11 @@ function HousePage(props: {
         </div>
         <label>
           {L.accountOptional}
-          <input value={account} onChange={(e) => setAccount(e.target.value)} autoComplete="off" />
+          <input value={account} onChange={(e) => setAccount(e.target.value)} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setAccount(v)} onError={props.onError} />
         </label>
         <label>
           {L.note}
-          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setNote(v)} onError={props.onError} />
         </label>
         <button type="submit" className="save-btn house-save">
           {editingId ? L.editBill : `🏠 ${L.addBill}`}
@@ -2782,7 +2809,7 @@ function ContactsPage(props: {
       <form className="form" onSubmit={submit}>
         <label>
           {L.contactName}
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L.personName} autoComplete="off" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L.personName} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setName(v)} onError={props.onError} />
         </label>
         <label>
           {L.whatsappNumber}
@@ -2798,7 +2825,7 @@ function ContactsPage(props: {
         </div>
         <label>
           {L.contactNote}
-          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setNote(v)} onError={props.onError} />
         </label>
         <button type="submit" className="save-btn house-save">
           {editingId ? L.editContact : `📇 ${L.addContact}`}
@@ -2826,7 +2853,7 @@ function ContactsPage(props: {
 
       <div className="search-box">
         <label htmlFor="contact-search">🔍 {L.search}</label>
-        <input id="contact-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={L.searchPlaceholder} autoComplete="off" />
+        <input id="contact-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={L.searchPlaceholder} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setSearch(v)} onError={props.onError} />
         {search && <button type="button" className="clear-search" onClick={() => setSearch('')} aria-label="✕">✕</button>}
       </div>
 
@@ -2934,7 +2961,7 @@ function DocumentsPage(props: {
         </div>
         <label>
           {L.docTitle}
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L.docTitlePlaceholder} autoComplete="off" />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L.docTitlePlaceholder} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setTitle(v)} onError={props.onError} />
         </label>
         <div className="field-label">{L.docCategory}</div>
         <div className="chip-row">
@@ -2950,7 +2977,7 @@ function DocumentsPage(props: {
         </label>
         <label>
           {L.note}
-          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setNote(v)} onError={props.onError} />
         </label>
         <button type="submit" className="save-btn house-save">🗂 {L.addDocument}</button>
       </form>
@@ -3028,10 +3055,10 @@ function RateCalculator(props: {
       {props.open && (
         <div className="calc-body">
           <label>{L.calcBags}
-            <input value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" />
+            <input value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setBags(v)} onError={props.onError} />
           </label>
           <label>{L.calcKgPerBag}
-            <input value={kgPerBag} onChange={(e) => setKgPerBag(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="75" />
+            <input value={kgPerBag} onChange={(e) => setKgPerBag(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="75" /><VoiceMic lang={props.lang} numeric onText={(v) => setKgPerBag(v)} onError={props.onError} />
           </label>
           <div className="field-label">{L.calcRate}</div>
           <div className="chip-row">
@@ -3039,14 +3066,14 @@ function RateCalculator(props: {
             <button type="button" className={unit === 'quintal' ? 'chip active' : 'chip'} onClick={() => setUnit('quintal')}>{L.perQuintal}</button>
           </div>
           <label>{L.calcRate} (₹)
-            <input value={rate} onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" />
+            <input value={rate} onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setRate(v)} onError={props.onError} />
           </label>
           <div className="calc-result">
             <div>{L.totalKg}: <strong>{totalKg.toLocaleString('en-IN')} {L.kg}</strong></div>
             <div className="calc-total">{L.totalAmount}: {fmt(total)}</div>
           </div>
           <label>{L.calcPerson}
-            <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={L.personName} autoComplete="off" />
+            <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={L.personName} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setPerson(v)} onError={props.onError} />
           </label>
           <div className="calc-save-row">
             <button type="button" className="save-btn in" onClick={() => save('in')}>{L.saveAsIn}</button>
@@ -3581,6 +3608,17 @@ function AssistantBot(props: {
     if (/(eppadi|எப்படி|how to|guide|help|உதவி)/i.test(low)) { startFlow('guide'); return; }
     if (/(daily|தினசரி|selavu.*ser|செலவு.*சேர்)/i.test(low) && !parseSpokenAmount(text).amount) { startFlow('daily'); return; }
 
+    const parsedVoice = parseVoiceEntry(text, props.pending.map((x) => x.name));
+    if (parsedVoice.bags > 0 && (parsedVoice.amount > 0 || /(load|moottai|மூட்டை|லோடு)/i.test(low))) {
+      const desc = `${parsedVoice.bags} ${ta ? 'மூட்டை/லோடு' : 'bags/loads'}${parsedVoice.amount ? ` · ${fmt(parsedVoice.amount)}` : ''}${parsedVoice.person ? ` · ${parsedVoice.person}` : ''} ${parsedVoice.dir === 'in' ? (ta ? 'வந்தது' : 'received') : (ta ? 'அனுப்பினேன்' : 'sent')}`;
+      setFlow({ kind: 'confirm', desc, save: () => {
+        props.onSaveStock({ id: uid(), dir: parsedVoice.dir, bags: parsedVoice.bags, kg: 0, date: todayStr(), person: parsedVoice.person, note: text, paddyType: parsedVoice.paddyType || undefined });
+        if (parsedVoice.amount > 0) props.onSaveEntry({ id: uid(), type: parsedVoice.dir, person: parsedVoice.person || (ta ? 'பெயர் இல்லை' : 'No name'), amount: parsedVoice.amount, date: todayStr(), category: parsedVoice.dir === 'out' ? 'paddy' : 'sale', note: text, mode: 'cash', paddyType: parsedVoice.paddyType || undefined });
+        return ta ? `சேமித்தேன் ✓ ${desc}` : `Saved ✓ ${desc}`;
+      } });
+      botSay(`${desc}. ${B.confirmQ}`);
+      return;
+    }
     const { amount, rest } = parseSpokenAmount(text);
     if (amount) {
       const cleanRest = rest.replace(/(vandhuchu|vandhadhu|vandhu|received|வந்தது|வந்துச்சு|poachu|ponadhu|sent|kuduthen|koduthen|கொடுத்தேன்|அனுப்பினேன்|selavu|செலவு)/gi, '').trim();
@@ -3659,7 +3697,7 @@ function AssistantBot(props: {
     <>
       <button type="button" className="bot-fab" onClick={openBot} aria-label={B.title}>
         <span className="bot-fab-icon"><PaPaddyEmblem /></span>
-        <span>{B.help}</span>
+        <span>🎤 {ta ? 'PA பேசவும்' : 'Speak to PA'}</span>
       </button>
       {open && (
         <div className="bot-overlay" role="dialog" aria-label={B.title}>
@@ -3796,7 +3834,7 @@ function AddPage(props: {
       </div>
       <label>
         {L.paddyTypePlaceholder}
-        <input value={customType} onChange={(e) => setCustomType(e.target.value)} placeholder={L.paddyType} autoComplete="off" />
+        <input value={customType} onChange={(e) => setCustomType(e.target.value)} placeholder={L.paddyType} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setCustomType(v)} onError={props.onError} />
       </label>
     </>
   );
@@ -3806,11 +3844,11 @@ function AddPage(props: {
       <legend>{L.lorryDetails}</legend>
       <label>
         {L.lorryNumber}
-        <input value={lorryNumber} onChange={(e) => setLorryNumber(e.target.value)} placeholder={L.lorryNumberPlaceholder} autoComplete="off" />
+        <input value={lorryNumber} onChange={(e) => setLorryNumber(e.target.value)} placeholder={L.lorryNumberPlaceholder} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setLorryNumber(v)} onError={props.onError} />
       </label>
       <label>
         {L.driverName}
-        <input value={driverName} onChange={(e) => setDriverName(e.target.value)} placeholder={L.driverName} autoComplete="off" />
+        <input value={driverName} onChange={(e) => setDriverName(e.target.value)} placeholder={L.driverName} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setDriverName(v)} onError={props.onError} />
       </label>
       <label>
         {L.driverPhone}
@@ -3818,15 +3856,15 @@ function AddPage(props: {
       </label>
       <label>
         {L.fromPlace}
-        <input value={fromPlace} onChange={(e) => setFromPlace(e.target.value)} placeholder={L.fromPlace} autoComplete="off" />
+        <input value={fromPlace} onChange={(e) => setFromPlace(e.target.value)} placeholder={L.fromPlace} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setFromPlace(v)} onError={props.onError} />
       </label>
       <label>
         {L.toPlace}
-        <input value={toPlace} onChange={(e) => setToPlace(e.target.value)} placeholder={L.toPlace} autoComplete="off" />
+        <input value={toPlace} onChange={(e) => setToPlace(e.target.value)} placeholder={L.toPlace} autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setToPlace(v)} onError={props.onError} />
       </label>
       <label>
         {L.lorryCharge}
-        <input value={lorryCharge} onChange={(e) => setLorryCharge(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" />
+        <input value={lorryCharge} onChange={(e) => setLorryCharge(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setLorryCharge(v)} onError={props.onError} />
       </label>
     </fieldset>
   );
@@ -4066,24 +4104,24 @@ function AddPage(props: {
                     </button>
                   ))}
                 </div>
-                <label>{L.amount}<input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /></label>
+                <label>{L.amount}<input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setAmount(v)} onError={props.onError} /></label>
               </>
             ) : oldKind === 'stockIn' || oldKind === 'stockOut' ? (
               <>
-                <label>{L.bagsCount}<input value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /></label>
-                <label>{L.kgCount}<input value={kg} onChange={(e) => setKg(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /></label>
+                <label>{L.bagsCount}<input value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setBags(v)} onError={props.onError} /></label>
+                <label>{L.kgCount}<input value={kg} onChange={(e) => setKg(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setKg(v)} onError={props.onError} /></label>
                 {paddyTypeField}
-                <label>{L.stockPerson}<input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={L.personName} list="people-names" autoComplete="off" /></label>
+                <label>{L.stockPerson}<input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={L.personName} list="people-names" autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setPerson(v)} onError={props.onError} /></label>
                 {lorryFields}
               </>
             ) : (
               <>
                 <label>
                   {oldKind === 'out' ? L.toWhom : oldKind === 'opening' ? `${L.personName} (${L.note})` : L.fromWhom}
-                  <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={oldKind === 'opening' ? L.openingBalance : L.personName} list="people-names" autoComplete="off" />
+                  <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={oldKind === 'opening' ? L.openingBalance : L.personName} list="people-names" autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setPerson(v)} onError={props.onError} />
                   <datalist id="people-names">{props.peopleNames.map((n) => (<option key={n} value={n} />))}</datalist>
                 </label>
-                <label>{L.amount}<input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /></label>
+                <label>{L.amount}<input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setAmount(v)} onError={props.onError} /></label>
                 {oldKind !== 'opening' && (
                   <>
                     <div className="field-label">{L.category}</div>
@@ -4133,7 +4171,7 @@ function AddPage(props: {
                 onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
                 inputMode="decimal"
                 placeholder="0"
-              />
+              /><VoiceMic lang={props.lang} numeric onText={(v) => setAmount(v)} onError={props.onError} />
             </label>
           </>
         ) : props.tab !== 'stock' ? (
@@ -4146,7 +4184,7 @@ function AddPage(props: {
                 placeholder={L.personName}
                 list="people-names"
                 autoComplete="off"
-              />
+              /><VoiceMic lang={props.lang} onText={(v) => setPerson(v)} onError={props.onError} />
               <datalist id="people-names">
                 {props.peopleNames.map((n) => (
                   <option key={n} value={n} />
@@ -4161,7 +4199,7 @@ function AddPage(props: {
                 onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
                 inputMode="decimal"
                 placeholder="0"
-              />
+              /><VoiceMic lang={props.lang} numeric onText={(v) => setAmount(v)} onError={props.onError} />
             </label>
 
             <div className="field-label">{L.category}</div>
@@ -4221,16 +4259,16 @@ function AddPage(props: {
             </div>
             <label>
               {L.bagsCount}
-              <input value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" />
+              <input value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setBags(v)} onError={props.onError} />
             </label>
             <label>
               {L.kgCount}
-              <input value={kg} onChange={(e) => setKg(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" />
+              <input value={kg} onChange={(e) => setKg(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /><VoiceMic lang={props.lang} numeric onText={(v) => setKg(v)} onError={props.onError} />
             </label>
             {paddyTypeField}
             <label>
               {L.stockPerson}
-              <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={L.personName} list="people-names" autoComplete="off" />
+              <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={L.personName} list="people-names" autoComplete="off" /><VoiceMic lang={props.lang} onText={(v) => setPerson(v)} onError={props.onError} />
               <datalist id="people-names">
                 {props.peopleNames.map((n) => (
                   <option key={n} value={n} />
@@ -4250,7 +4288,7 @@ function AddPage(props: {
 
         <label>
           {L.note}
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={L.notePlaceholder} />
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={L.notePlaceholder} /><VoiceMic lang={props.lang} onText={(v) => setNote(v)} onError={props.onError} />
         </label>
         <MicButton lang={props.lang} label={L.voiceNote} onText={voiceToNote} onError={props.onError} />
 
