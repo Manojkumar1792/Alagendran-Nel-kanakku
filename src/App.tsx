@@ -50,6 +50,7 @@ interface Entry {
   mode: Mode;
   paddyType?: string;
   lorry?: LorryInfo;
+  photo?: string;
 }
 
 interface DailyExpense {
@@ -58,6 +59,14 @@ interface DailyExpense {
   amount: number;
   date: string;
   note: string;
+  photo?: string;
+}
+
+interface Reminder {
+  id: string;
+  text: string;
+  date: string;
+  done: boolean;
 }
 
 interface StockEntry {
@@ -99,6 +108,9 @@ interface Store {
   stock: StockEntry[];
   dailyExpenses: DailyExpense[];
   lang: Lang;
+  reminders: Reminder[];
+  peoplePhones: Record<string, string>;
+  rates: Record<string, { rate: number; date: string }>;
 }
 
 const STORAGE_KEY = 'nel-kanakku-v1';
@@ -217,6 +229,63 @@ const t = {
     filteredSummary: 'தேர்ந்த கால அறிக்கை',
     dailyByCategory: 'தினசரி செலவு வகை வாரியாக (இந்த மாதம்)',
     last7Days: 'கடந்த 7 நாட்கள் தினசரி செலவு',
+    phone: 'போன் எண்',
+    savePhone: 'போன் எண் சேமி',
+    call: '📞 அழைக்கவும்',
+    whatsappChat: '💬 WhatsApp',
+    whatsappReminder: 'WhatsApp நினைவூட்டல்',
+    copyReminder: 'நினைவூட்டல் நகலெடு',
+    daysAgo: (n: number) => n === 0 ? 'இன்று கடைசி பதிவு' : `${n} நாட்களுக்கு முன் கடைசி பதிவு`,
+    theyOwe: 'அவர் நமக்கு தர வேண்டும் (கடன் நிலுவை)',
+    weOwe: 'நாம் அவருக்கு தர வேண்டும் / முன்பணம்',
+    profitTitle: '💹 லாப கணக்கு',
+    saleIncome: 'நெல் விற்பனை வருமானம்',
+    paddyCost: 'நெல் வாங்கிய செலவு',
+    transportCost: 'போக்குவரத்து செலவு',
+    labourCost: 'கூலி செலவு',
+    millCost: 'அரவை மில் செலவு',
+    profit: 'லாபம்',
+    loss: 'நஷ்டம்',
+    rateCalc: '🧮 விலை கணக்கு (Rate Calculator)',
+    calcBags: 'மூட்டை எண்ணிக்கை',
+    calcKgPerBag: 'ஒரு மூட்டை கிலோ',
+    calcRate: 'விலை',
+    perKg: 'ஒரு கிலோவுக்கு',
+    perQuintal: 'ஒரு குவிண்டாலுக்கு (100 கிலோ)',
+    totalKg: 'மொத்த கிலோ',
+    totalAmount: 'மொத்த தொகை',
+    calcPerson: 'யார் பெயரில் சேமிக்க?',
+    saveAsIn: '⬇ பணம் வந்ததாக சேமி',
+    saveAsOut: '⬆ பணம் கொடுத்ததாக சேமி',
+    fillCalc: 'மூட்டை, கிலோ, விலை, பெயர் போடவும்',
+    printReport: '🖨 மாத அறிக்கை Print / PDF',
+    billPhoto: '📷 பில் போட்டோ (விருப்பம்)',
+    addPhoto: 'போட்டோ எடு / தேர்ந்தெடு',
+    removePhoto: 'போட்டோ நீக்கு',
+    viewPhoto: 'பில் போட்டோ',
+    close: 'மூடு',
+    morningBriefing: '🌅 காலை அறிக்கை கேளுங்கள்',
+    myReminders: '🔔 என் நினைவூட்டல்கள்',
+    reminderText: 'என்ன நினைவூட்ட வேண்டும்?',
+    reminderPlaceholder: 'எ.கா. முருகனுக்கு பணம் கொடுக்க வேண்டும்',
+    addReminder: 'நினைவூட்டல் சேர்',
+    dueToday: 'இன்று செய்ய வேண்டும்!',
+    overdue: 'தாமதம் ஆகிவிட்டது!',
+    done: 'முடிந்தது',
+    noReminders: 'நினைவூட்டல்கள் இல்லை',
+    weatherTitle: '🌦 இன்றைய வானிலை',
+    weatherLoading: 'வானிலை பார்க்கிறேன்…',
+    weatherDenied: 'இடம் (location) அனுமதி கொடுத்தால் வானிலை தெரியும்.',
+    weatherTry: 'வானிலை பார்',
+    rainChance: 'மழை வாய்ப்பு',
+    temperature: 'வெப்பநிலை',
+    marketRate: '🌾 இன்றைய நெல் விலை',
+    ratePerKg: 'ஒரு கிலோ விலை (₹)',
+    saveRate: 'விலை சேமி',
+    stockValue: 'இருப்பு மதிப்பு (மதிப்பீடு)',
+    estBagKg: 'கிலோ போடாத மூட்டைக்கு 75 கிலோ என மதிப்பீடு',
+    noRate: 'விலை போடவில்லை',
+    monthEntries: 'இந்த மாத பதிவுகள்',
     categoriesDaily: {
       food: '🍚 சாப்பாடு',
       tea: '☕ டீ / காபி',
@@ -369,6 +438,63 @@ const t = {
     filteredSummary: 'Selected period report',
     dailyByCategory: 'Daily expenses by category (this month)',
     last7Days: 'Daily expenses, last 7 days',
+    phone: 'Phone number',
+    savePhone: 'Save phone',
+    call: '📞 Call',
+    whatsappChat: '💬 WhatsApp',
+    whatsappReminder: 'WhatsApp reminder',
+    copyReminder: 'Copy reminder',
+    daysAgo: (n: number) => n === 0 ? 'Last entry today' : `Last entry ${n} day${n === 1 ? '' : 's'} ago`,
+    theyOwe: 'They have to pay us (pending)',
+    weOwe: 'We have to pay them / advance',
+    profitTitle: '💹 Profit kanakku',
+    saleIncome: 'Paddy sale income',
+    paddyCost: 'Paddy purchase cost',
+    transportCost: 'Transport cost',
+    labourCost: 'Labour cost',
+    millCost: 'Mill cost',
+    profit: 'Profit',
+    loss: 'Loss',
+    rateCalc: '🧮 Rate calculator',
+    calcBags: 'Number of bags',
+    calcKgPerBag: 'Kg per bag',
+    calcRate: 'Rate',
+    perKg: 'Per kg',
+    perQuintal: 'Per quintal (100 kg)',
+    totalKg: 'Total kg',
+    totalAmount: 'Total amount',
+    calcPerson: 'Save in whose name?',
+    saveAsIn: '⬇ Save as money received',
+    saveAsOut: '⬆ Save as money sent',
+    fillCalc: 'Enter bags, kg, rate and name',
+    printReport: '🖨 Print / PDF monthly report',
+    billPhoto: '📷 Bill photo (optional)',
+    addPhoto: 'Take / choose photo',
+    removePhoto: 'Remove photo',
+    viewPhoto: 'Bill photo',
+    close: 'Close',
+    morningBriefing: '🌅 Listen to morning briefing',
+    myReminders: '🔔 My reminders',
+    reminderText: 'What should I remind?',
+    reminderPlaceholder: 'e.g. Pay Murugan',
+    addReminder: 'Add reminder',
+    dueToday: 'Due today!',
+    overdue: 'Overdue!',
+    done: 'Done',
+    noReminders: 'No reminders',
+    weatherTitle: "🌦 Today's weather",
+    weatherLoading: 'Checking weather…',
+    weatherDenied: 'Allow location to see weather.',
+    weatherTry: 'Check weather',
+    rainChance: 'Rain chance',
+    temperature: 'Temperature',
+    marketRate: "🌾 Today's paddy rate",
+    ratePerKg: 'Rate per kg (₹)',
+    saveRate: 'Save rate',
+    stockValue: 'Stock value (estimate)',
+    estBagKg: 'Bags without kg estimated at 75 kg/bag',
+    noRate: 'No rate entered',
+    monthEntries: 'This month entries',
     categoriesDaily: {
       food: '🍚 Food',
       tea: '☕ Tea / coffee',
@@ -505,12 +631,15 @@ function loadStore(): Store {
         stock: Array.isArray(parsed.stock) ? parsed.stock : [],
         dailyExpenses: Array.isArray(parsed.dailyExpenses) ? parsed.dailyExpenses : [],
         lang: parsed.lang === 'en' ? 'en' : 'ta',
+        reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
+        peoplePhones: parsed.peoplePhones && typeof parsed.peoplePhones === 'object' ? parsed.peoplePhones : {},
+        rates: parsed.rates && typeof parsed.rates === 'object' ? parsed.rates : {},
       };
     }
   } catch {
     // corrupted storage -> start fresh
   }
-  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta' };
+  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta', reminders: [], peoplePhones: {}, rates: {} };
 }
 
 
@@ -627,6 +756,66 @@ function Trend(props: { lang: Lang; today: number; yesterday: number }) {
   );
 }
 
+
+function daysSince(date: string): number {
+  const a = new Date(date + 'T00:00:00').getTime();
+  const b = new Date(todayStr() + 'T00:00:00').getTime();
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+
+function cleanPhone(phone: string): string {
+  const d = phone.replace(/[^0-9]/g, '');
+  if (d.length === 10) return '91' + d;
+  return d;
+}
+
+interface ProfitRow { sale: number; paddy: number; transport: number; labour: number; mill: number; profit: number }
+function profitFor(entries: Entry[], inPeriod: (date: string) => boolean): ProfitRow {
+  const sum = (type: EntryType, cat: string) =>
+    entries.filter((e) => e.type === type && e.category === cat && inPeriod(e.date)).reduce((a, e) => a + e.amount, 0);
+  const sale = sum('in', 'sale');
+  const paddy = sum('out', 'paddy');
+  const transport = sum('out', 'transport');
+  const labour = sum('out', 'labour');
+  const mill = sum('out', 'mill');
+  return { sale, paddy, transport, labour, mill, profit: sale - paddy - transport - labour - mill };
+}
+
+async function compressPhoto(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const max = 900;
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no canvas');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.72);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+interface WeatherInfo { temp: number; rainChance: number | null; code: number }
+function weatherWord(code: number, lang: Lang): string {
+  const ta = lang === 'ta';
+  if (code === 0) return ta ? '☀️ வெயில்' : '☀️ Sunny';
+  if (code <= 3) return ta ? '⛅ மேகமூட்டம்' : '⛅ Cloudy';
+  if (code === 45 || code === 48) return ta ? '🌫 பனி மூட்டம்' : '🌫 Fog';
+  if (code >= 51 && code <= 67) return ta ? '🌦 மழை' : '🌦 Rain';
+  if (code >= 80 && code <= 82) return ta ? '🌧 கன மழை' : '🌧 Heavy rain';
+  if (code >= 95) return ta ? '⛈ இடி மழை' : '⛈ Thunderstorm';
+  return ta ? '🌤 வானிலை' : '🌤 Weather';
+}
+
 export default function App() {
   const [store, setStore] = useState<Store>(loadStore);
   const [page, setPage] = useState<Page>('home');
@@ -635,6 +824,14 @@ export default function App() {
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [speaking, setSpeaking] = useState(false);
+  const [viewPhoto, setViewPhoto] = useState<string | null>(null);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [weather, setWeather] = useState<WeatherInfo | null>(null);
+  const [weatherState, setWeatherState] = useState<'idle' | 'loading' | 'denied' | 'error'>('idle');
+  const [reminderText, setReminderText] = useState('');
+  const [reminderDate, setReminderDate] = useState(addDays(todayStr(), 1));
+  const [rateType, setRateType] = useState('');
+  const [rateValue, setRateValue] = useState('');
 
   const lang = store.lang;
   const L = t[lang];
@@ -653,6 +850,33 @@ export default function App() {
     const id = window.setTimeout(() => setToast(''), 2600);
     return () => window.clearTimeout(id);
   }, [toast]);
+
+  const loadWeather = () => {
+    if (!navigator.geolocation) { setWeatherState('error'); return; }
+    setWeatherState('loading');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await fetch(
+            `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&daily=precipitation_probability_max&forecast_days=1&timezone=auto`,
+          );
+          const data = await res.json();
+          setWeather({
+            temp: Math.round(data.current.temperature_2m),
+            code: data.current.weather_code,
+            rainChance: data.daily?.precipitation_probability_max?.[0] ?? null,
+          });
+          setWeatherState('idle');
+        } catch {
+          setWeatherState('error');
+        }
+      },
+      () => setWeatherState('denied'),
+      { timeout: 10000 },
+    );
+  };
+  useEffect(() => { loadWeather(); }, []);
 
   const today = todayStr();
   const monthPrefix = today.slice(0, 7);
@@ -791,6 +1015,11 @@ export default function App() {
           {e.note ? ` · ${e.note}` : ''}
         </div>
       </div>
+      {e.photo && (
+        <button type="button" className="photo-thumb" onClick={() => setViewPhoto(e.photo!)} aria-label={L.viewPhoto}>
+          <img src={e.photo} alt={L.viewPhoto} />
+        </button>
+      )}
       <div className="entry-amount daily">− {fmt(e.amount)}</div>
       <button type="button" className="delete-btn" aria-label={L.delete} onClick={() => deleteDaily(e.id)}>
         🗑
@@ -809,6 +1038,11 @@ export default function App() {
           {e.note ? ` · ${e.note}` : ''}
         </div>
       </div>
+      {e.photo && (
+        <button type="button" className="photo-thumb" onClick={() => setViewPhoto(e.photo!)} aria-label={L.viewPhoto}>
+          <img src={e.photo} alt={L.viewPhoto} />
+        </button>
+      )}
       <div className={`entry-amount ${e.type}`}>
         {e.type === 'in' ? '+' : '−'} {fmt(e.amount)}
       </div>
@@ -896,6 +1130,21 @@ export default function App() {
     `${L.balance}: ${fmt(balance)}`,
     `${L.currentStock}: ${stockNow.bags} ${L.bags}${stockNow.kg ? `, ${stockNow.kg} ${L.kg}` : ''}`,
   ];
+  const profitMonth = profitFor(store.entries, (d) => d.startsWith(monthPrefix));
+  const dueReminders = store.reminders.filter((r) => !r.done && r.date <= today);
+  const sortedReminders = [...store.reminders].sort((a, b) =>
+    a.done === b.done ? (a.date < b.date ? -1 : 1) : a.done ? 1 : -1);
+  const stockValueTotal = stockByType.reduce((sum, r) => {
+    const rate = store.rates[r.type]?.rate;
+    if (!rate) return sum;
+    const kgEst = r.kg > 0 ? r.kg : r.bags * 75;
+    return sum + kgEst * rate;
+  }, 0);
+  const addReminder = (text: string, date: string) => {
+    if (!text.trim()) return;
+    setStore((st) => ({ ...st, reminders: [{ id: uid(), text: text.trim(), date, done: false }, ...st.reminders] }));
+    setToast(L.saved);
+  };
   const speakSummary = () => {
     if (!('speechSynthesis' in window)) {
       setToast(L.speechUnsupported);
@@ -909,7 +1158,14 @@ export default function App() {
     const pendingText = pendingPeople.length
       ? `${L.pendingPeople}: ${pendingPeople.map((person) => `${person.name}, ${fmt(Math.abs(person.net))}`).join('. ')}`
       : L.noPending;
-    const text = [L.assistantGreeting, ...assistantLines, pendingText, `${L.reminders}: ${assistantReminders.join(' ')}`].join('. ');
+    const reminderText2 = dueReminders.length
+      ? `${L.myReminders}: ${dueReminders.map((r) => r.text).join('. ')}`
+      : '';
+    const weatherText = weather
+      ? `${L.weatherTitle}: ${weatherWord(weather.code, lang)}, ${weather.temp}°C${weather.rainChance != null ? `, ${L.rainChance} ${weather.rainChance}%` : ''}`
+      : '';
+    const profitText = `${L.profitTitle}: ${L.monthlySummary} ${profitMonth.profit >= 0 ? L.profit : L.loss} ${fmt(Math.abs(profitMonth.profit))}`;
+    const text = [L.assistantGreeting, weatherText, ...assistantLines, profitText, pendingText, reminderText2, `${L.reminders}: ${assistantReminders.join(' ')}`].filter(Boolean).join('. ');
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
     utterance.rate = 0.92;
@@ -977,11 +1233,137 @@ export default function App() {
               </ul>
               <div className="assistant-actions">
                 <button type="button" className="big-btn listen-btn" onClick={speakSummary}>
-                  {speaking ? L.stopListen : L.listen}
+                  {speaking ? L.stopListen : L.morningBriefing}
                 </button>
               </div>
             </section>
 
+
+            <section className="tool-card weather-card">
+              <h2>{L.weatherTitle}</h2>
+              {weather ? (
+                <div className="weather-row">
+                  <span className="weather-word">{weatherWord(weather.code, lang)}</span>
+                  <strong>{weather.temp}°C</strong>
+                  {weather.rainChance != null && <span>🌧 {L.rainChance}: {weather.rainChance}%</span>}
+                </div>
+              ) : weatherState === 'loading' ? (
+                <p className="hint">{L.weatherLoading}</p>
+              ) : (
+                <>
+                  <p className="hint">{L.weatherDenied}</p>
+                  <button type="button" className="chip active" onClick={loadWeather}>{L.weatherTry}</button>
+                </>
+              )}
+            </section>
+
+            <section className="tool-card">
+              <h2>{L.myReminders}</h2>
+              {sortedReminders.length === 0 ? (
+                <p className="hint">{L.noReminders}</p>
+              ) : (
+                <ul className="reminder-list">
+                  {sortedReminders.map((r) => (
+                    <li key={r.id} className={`reminder-item${r.done ? ' done' : r.date < today ? ' overdue' : r.date === today ? ' due' : ''}`}>
+                      <label className="reminder-check">
+                        <input
+                          type="checkbox"
+                          checked={r.done}
+                          onChange={() => setStore((st) => ({ ...st, reminders: st.reminders.map((x) => x.id === r.id ? { ...x, done: !x.done } : x) }))}
+                        />
+                        <span>
+                          <strong>{r.text}</strong>
+                          <small>
+                            {fmtDate(r.date, lang)}
+                            {!r.done && r.date === today ? ` · ⚠️ ${L.dueToday}` : ''}
+                            {!r.done && r.date < today ? ` · ⚠️ ${L.overdue}` : ''}
+                            {r.done ? ` · ✓ ${L.done}` : ''}
+                          </small>
+                        </span>
+                      </label>
+                      <button
+                        type="button" className="delete-btn" aria-label={L.delete}
+                        onClick={() => setStore((st) => ({ ...st, reminders: st.reminders.filter((x) => x.id !== r.id) }))}
+                      >🗑</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form
+                className="reminder-form"
+                onSubmit={(ev) => { ev.preventDefault(); addReminder(reminderText, reminderDate); setReminderText(''); }}
+              >
+                <input
+                  value={reminderText}
+                  onChange={(e) => setReminderText(e.target.value)}
+                  placeholder={L.reminderPlaceholder}
+                  aria-label={L.reminderText}
+                />
+                <input type="date" value={reminderDate} onChange={(e) => setReminderDate(e.target.value)} aria-label={L.date} />
+                <button type="submit" className="chip active">{L.addReminder}</button>
+              </form>
+            </section>
+
+            <RateCalculator
+              lang={lang}
+              open={calcOpen}
+              setOpen={setCalcOpen}
+              onSave={(e) => { setStore((st) => ({ ...st, entries: [e, ...st.entries] })); setToast(L.saved); }}
+              onError={setToast}
+            />
+
+            <section className="tool-card">
+              <h2>{L.marketRate}</h2>
+              <div className="chip-row">
+                {PADDY_TYPES.map((pt) => (
+                  <button
+                    key={pt.id} type="button"
+                    className={rateType === pt.id ? 'chip active' : 'chip'}
+                    onClick={() => { setRateType(pt.id); setRateValue(store.rates[pt.id] ? String(store.rates[pt.id].rate) : ''); }}
+                  >
+                    {pt[lang]}{store.rates[pt.id] ? ` · ₹${store.rates[pt.id].rate}` : ''}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="reminder-form"
+                onSubmit={(ev) => {
+                  ev.preventDefault();
+                  const rate = Number(rateValue);
+                  if (!rateType || !rate || rate <= 0) { setToast(L.fillCalc); return; }
+                  setStore((st) => ({ ...st, rates: { ...st.rates, [rateType]: { rate, date: today } } }));
+                  setToast(L.saved);
+                }}
+              >
+                <input
+                  value={rateValue}
+                  onChange={(e) => setRateValue(e.target.value.replace(/[^0-9.]/g, ''))}
+                  inputMode="decimal" placeholder={L.ratePerKg} aria-label={L.ratePerKg}
+                />
+                <button type="submit" className="chip active">{L.saveRate}</button>
+              </form>
+              {stockByType.length > 0 && (
+                <div className="stock-by-type">
+                  {stockByType.map((r) => {
+                    const rate = store.rates[r.type];
+                    const kgEst = r.kg > 0 ? r.kg : r.bags * 75;
+                    return (
+                      <div key={r.type || 'none'} className="stock-type-row">
+                        <span>🌾 {r.type ? paddyTypeLabel(r.type, lang) : L.typeNotNoted}
+                          {rate ? ` · ₹${rate.rate}/${L.kg} (${fmtDate(rate.date, lang)})` : ` · ${L.noRate}`}
+                        </span>
+                        <strong>{rate ? fmt(kgEst * rate.rate) : '—'}</strong>
+                      </div>
+                    );
+                  })}
+                  <div className="stock-type-row total">
+                    <span>{L.stockValue}</span>
+                    <strong>{fmt(stockValueTotal)}</strong>
+                  </div>
+                  <div className="hint">{L.estBagKg}</div>
+                </div>
+              )}
+            </section>
             <section className="quick-actions" aria-label={L.add}>
               <button type="button" className="qa-btn in" onClick={() => { setAddTab('in'); setPage('add'); }}>
                 <span className="qa-icon"><QaIcon kind="in" /></span><span>{L.moneyIn}</span>
@@ -1168,9 +1550,61 @@ export default function App() {
                         <span className="sum-out">⬆ {L.sent}: {fmt(p.sent)}</span>
                         <span className="sum-net">
                           {L.netPending}: {fmt(Math.abs(net))} ·{' '}
-                          {net > 0 ? L.netReceivedMore : net < 0 ? L.netSentMore : L.netEqual}
+                          {net > 0 ? L.weOwe : net < 0 ? L.theyOwe : L.netEqual}
+                        </span>
+                        <span className="person-days">
+                          🕐 {L.daysAgo(daysSince(p.entries[0]?.date ?? today))}
                         </span>
                       </div>
+                      {(() => {
+                        const phone = store.peoplePhones[p.name.trim().toLowerCase()] ?? '';
+                        const reminderMsg = lang === 'ta'
+                          ? `வணக்கம் ${p.name}, S.P.S நெல் கணக்கிலிருந்து நினைவூட்டல். ${net < 0 ? `நீங்கள் எங்களுக்கு ${fmt(Math.abs(net))} தர வேண்டியுள்ளது.` : net > 0 ? `நாங்கள் உங்களுக்கு ${fmt(Math.abs(net))} தர வேண்டியுள்ளது.` : 'கணக்கு சரியாக உள்ளது.'} தயவுசெய்து உறுதிப்படுத்தவும். நன்றி!`
+                          : `Vanakkam ${p.name}, reminder from S.P.S Nel Kanakku. ${net < 0 ? `You have to pay us ${fmt(Math.abs(net))}.` : net > 0 ? `We have to pay you ${fmt(Math.abs(net))}.` : 'Your account is settled.'} Please confirm. Thank you!`;
+                        return (
+                          <div className="person-actions">
+                            <form
+                              className="phone-form"
+                              onSubmit={(ev) => {
+                                ev.preventDefault();
+                                const fd = new FormData(ev.currentTarget);
+                                const value = String(fd.get('phone') ?? '').trim();
+                                setStore((st) => ({ ...st, peoplePhones: { ...st.peoplePhones, [p.name.trim().toLowerCase()]: value } }));
+                                setToast(L.saved);
+                              }}
+                            >
+                              <input
+                                name="phone" defaultValue={phone} inputMode="tel"
+                                placeholder={L.phone} aria-label={`${p.name} ${L.phone}`}
+                              />
+                              <button type="submit" className="chip">{L.savePhone}</button>
+                            </form>
+                            <div className="person-btn-row">
+                              {phone && (
+                                <a className="person-btn call" href={`tel:${phone.replace(/[^0-9+]/g, '')}`}>{L.call}</a>
+                              )}
+                              {phone && (
+                                <a className="person-btn wa" href={`https://wa.me/${cleanPhone(phone)}`} target="_blank" rel="noreferrer">{L.whatsappChat}</a>
+                              )}
+                              {phone ? (
+                                <a
+                                  className="person-btn wa-remind"
+                                  href={`https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(reminderMsg)}`}
+                                  target="_blank" rel="noreferrer"
+                                >{L.whatsappReminder}</a>
+                              ) : (
+                                <button
+                                  type="button" className="person-btn wa-remind"
+                                  onClick={async () => {
+                                    try { await navigator.clipboard.writeText(reminderMsg); setToast(L.copied); }
+                                    catch { setToast(L.copyFailed); }
+                                  }}
+                                >{L.copyReminder}</button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
                       {open && <ul className="entry-list inner">{p.entries.map(entryRow)}</ul>}
                     </li>
                   );
@@ -1197,6 +1631,13 @@ export default function App() {
         )}
       </main>
 
+      {viewPhoto && (
+        <div className="photo-overlay" role="dialog" aria-label={L.viewPhoto} onClick={() => setViewPhoto(null)}>
+          <img src={viewPhoto} alt={L.viewPhoto} />
+          <button type="button" className="photo-close" onClick={() => setViewPhoto(null)}>✕ {L.close}</button>
+        </div>
+      )}
+
       <AssistantBot
         lang={lang}
         balance={balance}
@@ -1211,6 +1652,12 @@ export default function App() {
         onSaveDaily={(d) => { setStore((s) => ({ ...s, dailyExpenses: [d, ...s.dailyExpenses] })); setToast(L.saved); }}
         onSaveStock={(st) => { setStore((s) => ({ ...s, stock: [st, ...s.stock] })); setToast(L.saved); }}
         goAdd={(tab) => { setAddTab(tab); setPage('add'); }}
+        profitMonth={profitMonth.profit}
+        weather={weather}
+        dueReminders={dueReminders}
+        onAddReminder={addReminder}
+        openCalculator={() => { setPage('home'); setCalcOpen(true); window.scrollTo({ top: 0 }); }}
+        speakBriefing={speakSummary}
       />
 
       {toast && (
@@ -1242,6 +1689,71 @@ export default function App() {
   );
 }
 
+
+/* ---------------- Rate Calculator ---------------- */
+function RateCalculator(props: {
+  lang: Lang;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  onSave: (e: Entry) => void;
+  onError: (msg: string) => void;
+}) {
+  const L = t[props.lang];
+  const [bags, setBags] = useState('');
+  const [kgPerBag, setKgPerBag] = useState('75');
+  const [rate, setRate] = useState('');
+  const [unit, setUnit] = useState<'kg' | 'quintal'>('kg');
+  const [person, setPerson] = useState('');
+  const totalKg = (Number(bags) || 0) * (Number(kgPerBag) || 0);
+  const ratePerKg = unit === 'kg' ? Number(rate) || 0 : (Number(rate) || 0) / 100;
+  const total = totalKg * ratePerKg;
+  const save = (dir: EntryType) => {
+    if (!person.trim() || total <= 0) { props.onError(L.fillCalc); return; }
+    props.onSave({
+      id: uid(), type: dir, person: person.trim(), amount: Math.round(total),
+      date: todayStr(), category: dir === 'in' ? 'sale' : 'paddy',
+      note: `${bags} ${L.bags} × ${kgPerBag} ${L.kg} × ₹${rate}/${unit === 'kg' ? L.kg : 'quintal'}`,
+      mode: 'cash',
+    });
+  };
+  return (
+    <section className="tool-card calc-card" id="rate-calculator">
+      <button type="button" className="calc-head" onClick={() => props.setOpen(!props.open)} aria-expanded={props.open}>
+        <span>{L.rateCalc}</span><span>{props.open ? '▲' : '▼'}</span>
+      </button>
+      {props.open && (
+        <div className="calc-body">
+          <label>{L.calcBags}
+            <input value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" />
+          </label>
+          <label>{L.calcKgPerBag}
+            <input value={kgPerBag} onChange={(e) => setKgPerBag(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="75" />
+          </label>
+          <div className="field-label">{L.calcRate}</div>
+          <div className="chip-row">
+            <button type="button" className={unit === 'kg' ? 'chip active' : 'chip'} onClick={() => setUnit('kg')}>{L.perKg}</button>
+            <button type="button" className={unit === 'quintal' ? 'chip active' : 'chip'} onClick={() => setUnit('quintal')}>{L.perQuintal}</button>
+          </div>
+          <label>{L.calcRate} (₹)
+            <input value={rate} onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" />
+          </label>
+          <div className="calc-result">
+            <div>{L.totalKg}: <strong>{totalKg.toLocaleString('en-IN')} {L.kg}</strong></div>
+            <div className="calc-total">{L.totalAmount}: {fmt(total)}</div>
+          </div>
+          <label>{L.calcPerson}
+            <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={L.personName} autoComplete="off" />
+          </label>
+          <div className="calc-save-row">
+            <button type="button" className="save-btn in" onClick={() => save('in')}>{L.saveAsIn}</button>
+            <button type="button" className="save-btn out" onClick={() => save('out')}>{L.saveAsOut}</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /* ---------------- PA Assistant Bot ---------------- */
 
 interface BotMsg { id: string; from: 'bot' | 'user'; text: string }
@@ -1251,6 +1763,7 @@ type BotFlow =
   | { kind: 'money'; dir: 'in' | 'out'; step: 'person' | 'amount' | 'note'; person?: string; amount?: number }
   | { kind: 'stock'; step: 'dir' | 'bags' | 'person'; dir?: 'in' | 'out'; bags?: number }
   | { kind: 'guide'; step: number }
+  | { kind: 'reminder'; step: 'text' | 'date'; text?: string }
   | { kind: 'confirm'; save: () => string; desc: string }
   | { kind: 'clarify'; amount: number; name: string }
   | null;
@@ -1279,6 +1792,12 @@ function AssistantBot(props: {
   onSaveDaily: (d: DailyExpense) => void;
   onSaveStock: (s: StockEntry) => void;
   goAdd: (tab: 'in' | 'out' | 'stock' | 'daily') => void;
+  profitMonth: number;
+  weather: WeatherInfo | null;
+  dueReminders: Reminder[];
+  onAddReminder: (text: string, date: string) => void;
+  openCalculator: () => void;
+  speakBriefing: () => void;
 }) {
   const lang = props.lang;
   const L = t[lang];
@@ -1316,6 +1835,11 @@ function AssistantBot(props: {
       { label: ta ? '📦 Stock evlo?' : '📦 How much stock?', action: 'stockq' },
       { label: ta ? '📅 இன்றைய நிலவரம்' : "📅 Today's summary", action: 'today' },
       { label: ta ? '👥 யார் pending?' : '👥 Who is pending?', action: 'pending' },
+      { label: ta ? '🌅 காலை அறிக்கை' : '🌅 Morning briefing', action: 'briefing' },
+      { label: ta ? '💹 லாபம் எவ்வளவு?' : '💹 How much profit?', action: 'profit' },
+      { label: ta ? '🔔 நினைவூட்டல் சேர்' : '🔔 Add reminder', action: 'reminder' },
+      { label: ta ? '🧮 விலை கணக்கு' : '🧮 Rate calculator', action: 'calc' },
+      { label: ta ? '🌦 வானிலை' : '🌦 Weather', action: 'weather' },
       { label: ta ? '❓ App eppadi use panradhu?' : '❓ How to use this app?', action: 'guide' },
     ] as BotChip[],
     askDailyCat: ta ? 'என்ன செலவு? கீழே தேர்ந்தெடுக்கவும்:' : 'What expense? Choose below:',
@@ -1381,6 +1905,23 @@ function AssistantBot(props: {
     ],
     next: ta ? 'அடுத்து ▶' : 'Next ▶',
     guideDone: ta ? 'முடிந்தது ✓ வேறு என்ன உதவி வேண்டும்?' : 'Done ✓ What else can I help with?',
+    profitAns: ta
+      ? `இந்த மாதம் ${props.profitMonth >= 0 ? 'லாபம்' : 'நஷ்டம்'}: ${fmt(Math.abs(props.profitMonth))} (நெல் விற்பனை − நெல்/போக்குவரத்து/கூலி/மில் செலவு). முழு விவரம் அறிக்கை பக்கத்தில் உள்ளது.`
+      : `This month ${props.profitMonth >= 0 ? 'profit' : 'loss'}: ${fmt(Math.abs(props.profitMonth))} (paddy sale − paddy/transport/labour/mill costs). Full detail is in the Report page.`,
+    weatherAns: props.weather
+      ? `${weatherWord(props.weather.code, lang)} · ${props.weather.temp}°C${props.weather.rainChance != null ? ` · ${L.rainChance}: ${props.weather.rainChance}%` : ''}`
+      : (ta ? 'வானிலை தெரிய முகப்பு பக்கத்தில் location அனுமதி கொடுக்கவும்.' : 'Allow location on the Home page to see weather.'),
+    askReminderText: ta ? 'என்ன நினைவூட்ட வேண்டும்? எழுதவும் / பேசவும். எ.கா. முருகனுக்கு பணம் கொடுக்க வேண்டும்' : 'What should I remind you? Type / speak. e.g. Pay Murugan',
+    askReminderDate: ta ? 'எப்போது நினைவூட்ட வேண்டும்?' : 'When should I remind you?',
+    reminderSaved: (text: string, date: string) => ta
+      ? `நினைவூட்டல் சேமித்துவிட்டேன் ✓ “${text}” — ${fmtDate(date, lang)}.`
+      : `Reminder saved ✓ “${text}” — ${fmtDate(date, lang)}.`,
+    briefingAns: () => {
+      const due = props.dueReminders.length
+        ? (ta ? `\n🔔 இன்றைய நினைவூட்டல்: ${props.dueReminders.map((r) => r.text).join(', ')}` : `\n🔔 Due reminders: ${props.dueReminders.map((r) => r.text).join(', ')}`)
+        : '';
+      return B.todayAns + `\n💹 ${ta ? 'இந்த மாத லாபம்' : 'Profit this month'}: ${fmt(props.profitMonth)}` + due;
+    },
     autoSpeakLabel: ta ? '🔊 பதிலை பேசு' : '🔊 Speak replies',
     openAdd: ta ? 'சேர் பக்கம் திற' : 'Open Add page',
   };
@@ -1437,6 +1978,11 @@ function AssistantBot(props: {
     else if (action === 'today') { setFlow(null); botSay(B.todayAns); }
     else if (action === 'pending') { setFlow(null); botSay(B.pendingAns()); }
     else if (action === 'guide') { setFlow({ kind: 'guide', step: 0 }); botSay(B.guideSteps[0]); }
+    else if (action === 'profit') { setFlow(null); botSay(B.profitAns); }
+    else if (action === 'weather') { setFlow(null); botSay(B.weatherAns); }
+    else if (action === 'reminder') { setFlow({ kind: 'reminder', step: 'text' }); botSay(B.askReminderText); }
+    else if (action === 'calc') { setFlow(null); botSay(ta ? 'விலை கணக்கு திறந்துவிட்டேன் 🧮 மூட்டை, கிலோ, விலை போடவும்.' : 'Opened the rate calculator 🧮 Enter bags, kg and rate.'); setOpen(false); props.openCalculator(); }
+    else if (action === 'briefing') { setFlow(null); botSay(B.briefingAns()); props.speakBriefing(); }
   };
 
   const handleChip = (chip: BotChip) => {
@@ -1475,6 +2021,11 @@ function AssistantBot(props: {
       const next = flow.step + 1;
       if (next < B.guideSteps.length) { setFlow({ kind: 'guide', step: next }); botSay(B.guideSteps[next]); }
       else { setFlow(null); botSay(B.guideDone); }
+    } else if ((a === 'rem-today' || a === 'rem-tomorrow') && flow?.kind === 'reminder' && flow.text) {
+      const date = a === 'rem-today' ? todayStr() : addDays(todayStr(), 1);
+      props.onAddReminder(flow.text, date);
+      setFlow(null);
+      botSay(B.reminderSaved(flow.text, date));
     } else if (a === 'open-add') {
       setOpen(false);
       props.goAdd('stock');
@@ -1544,6 +2095,23 @@ function AssistantBot(props: {
         return;
       }
     }
+    if (flow?.kind === 'reminder') {
+      if (flow.step === 'text') {
+        setFlow({ kind: 'reminder', step: 'date', text });
+        botSay(B.askReminderDate);
+        return;
+      }
+      const date = /(naalaiku|நாளை|tomorrow)/i.test(low) ? addDays(todayStr(), 1)
+        : /(innaiku|இன்று|today)/i.test(low) ? todayStr()
+        : /\d{4}-\d{2}-\d{2}/.test(text) ? text.match(/\d{4}-\d{2}-\d{2}/)![0]
+        : null;
+      if (date && flow.text) {
+        props.onAddReminder(flow.text, date);
+        setFlow(null);
+        botSay(B.reminderSaved(flow.text, date));
+      } else botSay(B.askReminderDate);
+      return;
+    }
     if (flow?.kind === 'confirm') {
       if (/^(ஆம்|yes|ama|aama|ok|சரி)/i.test(text)) { const msg = flow.save(); setFlow(null); botSay(msg); }
       else { setFlow(null); botSay(B.cancelled); }
@@ -1551,6 +2119,20 @@ function AssistantBot(props: {
     }
 
     // Free text understanding
+    if (/(profit|லாபம்|labam|laabam)/i.test(low)) { botSay(B.profitAns); return; }
+    if (/(weather|வானிலை|mazhai|மழை.*varuma)/i.test(low)) { botSay(B.weatherAns); return; }
+    if (/(calculator|rate.*kanakku|விலை கணக்கு|vilai kanakku)/i.test(low)) { startFlow('calc'); return; }
+    if (/(briefing|காலை அறிக்கை|kaalai)/i.test(low)) { startFlow('briefing'); return; }
+    if (/(nyabagam|நினைவூட்ட|remind)/i.test(low)) {
+      const tomorrow = /(naalaiku|நாளை|tomorrow)/i.test(low);
+      const clean = text.replace(/(naalaiku|நாளைக்கு|நாளை|tomorrow|innaiku|இன்று|today|nyabagam paduthu|nyabagam|நினைவூட்டு|நினைவூட்டவும்|remind me|remind)/gi, '').replace(/\s+/g, ' ').trim();
+      if (clean.length > 2) {
+        const date = tomorrow ? addDays(todayStr(), 1) : todayStr();
+        setFlow({ kind: 'confirm', desc: clean, save: () => { props.onAddReminder(clean, date); return B.reminderSaved(clean, date); } });
+        botSay(`🔔 “${clean}” — ${fmtDate(date, lang)}. ${B.confirmQ}`);
+      } else startFlow('reminder');
+      return;
+    }
     if (/(balance|இருப்பு|iruppu|evlo kaasu|evlo kasu)/i.test(low)) { botSay(B.balanceAns); return; }
     if (/(stock|மூட்டை.*(evlo|எவ்வளவு)|evlo.*moot|இருப்பு.*மூட்டை)/i.test(low)) { botSay(B.stockAns()); return; }
     if (/(pending|நிலுவை|yaar.*(kudukka|thara)|யார்.*கொடுக்க)/i.test(low)) { botSay(B.pendingAns()); return; }
@@ -1601,6 +2183,12 @@ function AssistantBot(props: {
         { label: ta ? '⬆️ பணம் போனது' : '⬆️ Money sent', action: 'clarify-out' },
         { label: ta ? '🧾 தினசரி செலவு' : '🧾 Daily expense', action: 'clarify-daily' },
         { label: B.no, action: 'no' },
+      ];
+    }
+    if (flow?.kind === 'reminder' && flow.step === 'date') {
+      return [
+        { label: ta ? 'இன்று' : 'Today', action: 'rem-today' },
+        { label: ta ? 'நாளை' : 'Tomorrow', action: 'rem-tomorrow' },
       ];
     }
     if (flow?.kind === 'guide') {
@@ -1718,6 +2306,7 @@ function AddPage(props: {
   const [toPlace, setToPlace] = useState('');
   const [lorryCharge, setLorryCharge] = useState('');
   const [dailyCategory, setDailyCategory] = useState<DailyCategory>('food');
+  const [photo, setPhoto] = useState<string>('');
 
   const chosenPaddyType = customType.trim() || paddyType || undefined;
   const buildLorry = (): LorryInfo | undefined => {
@@ -1837,6 +2426,7 @@ function AddPage(props: {
       amount: amt,
       date,
       note: note.trim(),
+      photo: photo || undefined,
     });
   };
 
@@ -1860,6 +2450,7 @@ function AddPage(props: {
           ? chosenPaddyType
           : undefined,
       lorry: props.tab === 'out' && outCategory === 'transport' ? buildLorry() : undefined,
+      photo: photo || undefined,
     });
   };
 
@@ -2060,6 +2651,31 @@ function AddPage(props: {
         </label>
         <MicButton lang={props.lang} label={L.voiceNote} onText={voiceToNote} onError={props.onError} />
 
+        {props.tab !== 'stock' && (
+          <div className="photo-field">
+            <div className="field-label">{L.billPhoto}</div>
+            {photo ? (
+              <div className="photo-preview">
+                <img src={photo} alt={L.viewPhoto} />
+                <button type="button" className="chip" onClick={() => setPhoto('')}>{L.removePhoto}</button>
+              </div>
+            ) : (
+              <label className="photo-btn">
+                📷 {L.addPhoto}
+                <input
+                  type="file" accept="image/*" capture="environment" hidden
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try { setPhoto(await compressPhoto(file)); }
+                    catch { props.onError(L.copyFailed); }
+                  }}
+                />
+              </label>
+            )}
+          </div>
+        )}
+
         <button type="submit" className={`save-btn ${props.tab}`}>
           {L.save}
         </button>
@@ -2256,6 +2872,26 @@ function ReportPage(props: {
         </section>
       )}
 
+      {(() => {
+        const pm = profitFor(props.entries, (d) => d.startsWith(props.monthPrefix));
+        const pa = profitFor(props.entries, () => true);
+        const profitBlock = (title: string, r: ProfitRow) => (
+          <section className="report-card profit-card">
+            <h2>{L.profitTitle} — {title}</h2>
+            <div className="report-row in"><span>{L.saleIncome}</span><strong>{fmt(r.sale)}</strong></div>
+            <div className="report-row out"><span>{L.paddyCost}</span><strong>− {fmt(r.paddy)}</strong></div>
+            <div className="report-row out"><span>{L.transportCost}</span><strong>− {fmt(r.transport)}</strong></div>
+            <div className="report-row out"><span>{L.labourCost}</span><strong>− {fmt(r.labour)}</strong></div>
+            <div className="report-row out"><span>{L.millCost}</span><strong>− {fmt(r.mill)}</strong></div>
+            <div className={`report-row net profit-result ${r.profit >= 0 ? 'gain' : 'loss'}`}>
+              <span>{r.profit >= 0 ? `✅ ${L.profit}` : `🔴 ${L.loss}`}</span>
+              <strong>{fmt(Math.abs(r.profit))}</strong>
+            </div>
+          </section>
+        );
+        return <>{profitBlock(L.monthlySummary, pm)}{profitBlock(L.allTime, pa)}</>;
+      })()}
+
       {block(L.dailySummary, sums.todayIn, sums.todayOut)}
       {block(L.monthlySummary, sums.monthIn, sums.monthOut)}
       {block(L.allTime, sums.totalIn, sums.totalOut)}
@@ -2336,12 +2972,70 @@ function ReportPage(props: {
         </section>
       )}
 
+      <button type="button" className="big-btn print-btn" onClick={() => window.print()}>
+        {L.printReport}
+      </button>
       <button type="button" className="big-btn whatsapp" onClick={copyReport}>
         📋 {L.copyWhatsApp}
       </button>
       <button type="button" className="big-btn backup-btn" onClick={downloadBackup}>
         ⬇ {L.backup}
       </button>
+
+      <div className="print-sheet" aria-hidden="true">
+        <h1>S.P.S — {L.subtitle}</h1>
+        <p>{L.headerLeadership}</p>
+        <p>{L.founderRole}: {L.founderName} · {L.mdRole}: {L.mdName}</p>
+        <h2>{L.monthlySummary} — {fmtDate(`${props.monthPrefix}-01`, props.lang)}</h2>
+        <table>
+          <tbody>
+            <tr><td>{L.inWord}</td><td>{fmt(sums.monthIn)}</td></tr>
+            <tr><td>{L.outWord}</td><td>{fmt(sums.monthOut)}</td></tr>
+            <tr><td>{L.balance}</td><td>{fmt(balance)}</td></tr>
+            <tr><td>{L.monthDaily}</td><td>{fmt(sums.monthDaily)}</td></tr>
+            <tr><td>{L.currentStock}</td><td>{stockNow.bags} {L.bags}{stockNow.kg ? ` (${stockNow.kg} ${L.kg})` : ''}</td></tr>
+            {(() => {
+              const pm = profitFor(props.entries, (d) => d.startsWith(props.monthPrefix));
+              return (
+                <>
+                  <tr><td>{L.saleIncome}</td><td>{fmt(pm.sale)}</td></tr>
+                  <tr><td>{pm.profit >= 0 ? L.profit : L.loss}</td><td>{fmt(Math.abs(pm.profit))}</td></tr>
+                </>
+              );
+            })()}
+          </tbody>
+        </table>
+        <h2>{L.monthEntries}</h2>
+        <table>
+          <thead>
+            <tr><th>{L.date}</th><th>{L.personName}</th><th>{L.category}</th><th>{L.amount}</th></tr>
+          </thead>
+          <tbody>
+            {props.entries
+              .filter((e) => e.date.startsWith(props.monthPrefix))
+              .sort((a, b) => (a.date < b.date ? -1 : 1))
+              .map((e) => (
+                <tr key={e.id}>
+                  <td>{fmtDate(e.date, props.lang)}</td>
+                  <td>{e.person}{e.note ? ` — ${e.note}` : ''}</td>
+                  <td>{e.type === 'in' ? L.received : L.sent}</td>
+                  <td>{e.type === 'in' ? '+' : '−'} {fmt(e.amount)}</td>
+                </tr>
+              ))}
+            {props.dailyExpenses
+              .filter((e) => e.date.startsWith(props.monthPrefix))
+              .sort((a, b) => (a.date < b.date ? -1 : 1))
+              .map((e) => (
+                <tr key={e.id}>
+                  <td>{fmtDate(e.date, props.lang)}</td>
+                  <td>{L.categoriesDaily[e.category]}{e.note ? ` — ${e.note}` : ''}</td>
+                  <td>{L.dailyExpense}</td>
+                  <td>− {fmt(e.amount)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
