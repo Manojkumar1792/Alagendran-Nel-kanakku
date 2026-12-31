@@ -96,6 +96,15 @@ const t = {
   ta: {
     appName: 'S.P.S',
     subtitle: 'நெல் கணக்கு · Nel Kanakku',
+    headerLeadership: 'நிறுவனர்: சக்கரை நாடார் · MD: அழகேந்திரன்',
+    aboutTitle: '👑 S.P.S பற்றி',
+    founderRole: 'நிறுவனர்',
+    founderName: 'திரு. சக்கரை நாடார்',
+    founderLine: 'S.P.S-இன் அடித்தளம்',
+    founderDesc: 'எங்கள் குடும்ப நெல் வியாபாரத்தின் வேரும் அடிப்படையும் அவரே. அவரது உழைப்பும் நேர்மையும் இன்றும் எங்களை வழிநடத்துகிறது.',
+    mdRole: 'நிர்வாக இயக்குநர் (MD)',
+    mdName: 'அழகேந்திரன்',
+    mdDesc: 'நிறுவனரின் வழியில், S.P.S நெல் வியாபாரத்தை இன்று வழிநடத்துபவர்.',
     home: 'முகப்பு',
     add: 'சேர்',
     people: 'ஆட்கள்',
@@ -239,6 +248,15 @@ const t = {
   en: {
     appName: 'S.P.S',
     subtitle: 'Nel Kanakku · நெல் கணக்கு',
+    headerLeadership: 'Founder: Sakkarai Nadar · MD: Alagendran',
+    aboutTitle: '👑 About S.P.S',
+    founderRole: 'Founder',
+    founderName: 'Mr Sakkarai Nadar',
+    founderLine: 'The foundation of S.P.S',
+    founderDesc: 'He is the root and base of our family paddy trade. His hard work and honesty guide us even today.',
+    mdRole: 'Managing Director (MD)',
+    mdName: 'Alagendran',
+    mdDesc: 'Leading the S.P.S paddy trade today, in the founder’s footsteps.',
     home: 'Home',
     add: 'Add',
     people: 'People',
@@ -923,6 +941,7 @@ export default function App() {
           <div className="header-text">
             <h1>{L.appName}</h1>
             <p>{L.subtitle}</p>
+            <p className="header-leadership">{L.headerLeadership}</p>
           </div>
         </div>
         <PaddyArt />
@@ -974,6 +993,25 @@ export default function App() {
                 <button type="button" className="big-btn voice-quick-btn" onClick={() => { setAddTab('in'); setPage('add'); }}>
                   {L.quickVoice}
                 </button>
+              </div>
+            </section>
+
+            <section className="about-card">
+              <div className="about-head">
+                <span className="about-logo"><SpsLogo /></span>
+                <h2 className="about-title">{L.aboutTitle}</h2>
+              </div>
+              <div className="leader founder">
+                <div className="leader-role">🌾 {L.founderRole}</div>
+                <div className="leader-name">{L.founderName}</div>
+                <div className="leader-line">{L.founderLine}</div>
+                <p className="leader-desc">{L.founderDesc}</p>
+              </div>
+              <div className="about-divider" aria-hidden="true"><span>◆</span></div>
+              <div className="leader md">
+                <div className="leader-role">{L.mdRole}</div>
+                <div className="leader-name">{L.mdName}</div>
+                <p className="leader-desc">{L.mdDesc}</p>
               </div>
             </section>
 

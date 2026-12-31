@@ -1124,3 +1124,96 @@ body {
   .lang-btn { top: auto; bottom: 12px; right: 12px; }
   .assistant-actions { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- About S.P.S / leadership ---------- */
+.header-leadership {
+  font-size: 15px !important;
+  font-weight: 600;
+  color: #e8d9a0 !important;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.about-card {
+  background:
+    repeating-linear-gradient(115deg, rgba(242, 205, 114, 0.07) 0 2px, transparent 2px 16px),
+    linear-gradient(160deg, #14532a, #0b3319);
+  border: 2.5px solid #d9a441;
+  border-radius: 24px;
+  padding: 18px;
+  margin-bottom: 16px;
+  color: #fff8dd;
+  box-shadow: 0 10px 26px rgba(11, 51, 25, 0.35);
+  text-align: center;
+}
+.about-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.about-logo { display: inline-flex; }
+.about-logo .sps-logo { width: 58px; height: 58px; }
+.about-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  letter-spacing: 1px;
+  background: linear-gradient(180deg, #fff3bd, #f2cd72 55%, #c99327);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  overflow-wrap: anywhere;
+}
+.leader { padding: 10px 4px 4px; }
+.leader-role {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #f2cd72;
+  overflow-wrap: anywhere;
+}
+.leader-name {
+  font-size: 32px;
+  font-weight: 800;
+  color: #fff8dd;
+  line-height: 1.25;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.leader.founder .leader-name { font-size: 36px; }
+.leader-line {
+  font-size: 20px;
+  font-weight: 700;
+  font-style: italic;
+  color: #ffe9a3;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.leader-desc {
+  font-size: 19px;
+  color: #d9ecc9;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.about-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 6px 4px;
+  color: #d9a441;
+  font-size: 14px;
+}
+.about-divider::before,
+.about-divider::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d9a441, transparent);
+}
+@media (max-width: 430px) {
+  .leader-name { font-size: 28px; }
+  .leader.founder .leader-name { font-size: 31px; }
+  .about-title { font-size: 25px; }
+}
