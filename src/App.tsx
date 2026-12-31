@@ -10,6 +10,11 @@ import {
   QaIcon,
   SuccessCheck,
 } from './art';
+import {
+  DEFAULT_SEASONS, HealthSection, InvoiceSection, PinLockScreen, SeasonReportSection,
+  SettingsSection, TamilCalendarSection, festivalBriefing, healthBriefing, tamilDate,
+  type Appointment, type Invoice, type Medicine, type SeasonDef,
+} from './features';
 
 type Lang = 'ta' | 'en';
 type Page = 'home' | 'add' | 'people' | 'report' | 'house' | 'contacts' | 'documents';
@@ -159,6 +164,12 @@ interface Store {
   contacts: Contact[];
   documents: DocItem[];
   reminderSent: Record<string, string>;
+  pinHash?: string;
+  lastBackupAt?: string;
+  invoices: Invoice[];
+  seasons: SeasonDef[];
+  medicines: Medicine[];
+  appointments: Appointment[];
 }
 
 const STORAGE_KEY = 'nel-kanakku-v1';
@@ -922,12 +933,18 @@ function loadStore(): Store {
               .map(([name, phone]) => ({ id: `contact-${name}`, name, phone: String(phone), type: 'other' as ContactType, note: '' })),
         documents: Array.isArray(parsed.documents) ? parsed.documents : [],
         reminderSent: parsed.reminderSent && typeof parsed.reminderSent === 'object' ? parsed.reminderSent : {},
+        pinHash: typeof parsed.pinHash === 'string' && parsed.pinHash ? parsed.pinHash : undefined,
+        lastBackupAt: typeof parsed.lastBackupAt === 'string' ? parsed.lastBackupAt : undefined,
+        invoices: Array.isArray(parsed.invoices) ? parsed.invoices : [],
+        seasons: Array.isArray(parsed.seasons) && parsed.seasons.length ? parsed.seasons : DEFAULT_SEASONS,
+        medicines: Array.isArray(parsed.medicines) ? parsed.medicines.map((m) => ({ ...m, takenDates: Array.isArray(m.takenDates) ? m.takenDates : [] })) : [],
+        appointments: Array.isArray(parsed.appointments) ? parsed.appointments : [],
       };
     }
   } catch {
     // corrupted storage -> start fresh
   }
-  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta', reminders: [], peoplePhones: {}, rates: {}, houseBills: [], contacts: [], documents: [], reminderSent: {} };
+  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta', reminders: [], peoplePhones: {}, rates: {}, houseBills: [], contacts: [], documents: [], reminderSent: {}, invoices: [], seasons: DEFAULT_SEASONS, medicines: [], appointments: [] };
 }
 
 
@@ -1250,6 +1267,9 @@ export default function App() {
   const [reminderContactId, setReminderContactId] = useState('');
   const [rateType, setRateType] = useState('');
   const [rateValue, setRateValue] = useState('');
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    try { return sessionStorage.getItem('sps-unlocked') === '1'; } catch { return false; }
+  });
 
   const lang = store.lang;
   const L = t[lang];
@@ -1607,6 +1627,16 @@ export default function App() {
   if (!hasEntryToday) assistantReminders.push(L.remNoEntry);
   if (store.stock.length > 0 && stockNow.bags <= 20) assistantReminders.push(L.remStockLow);
   if (recentLorryCharge > 0) assistantReminders.push(`${L.remLorryCharge} ${fmt(recentLorryCharge)}`);
+  const backupAgeDays = store.lastBackupAt
+    ? Math.floor((Date.now() - new Date(store.lastBackupAt + 'T00:00:00').getTime()) / 86400000)
+    : null;
+  if (backupAgeDays === null || backupAgeDays > 7) {
+    assistantReminders.push(lang === 'ta' ? '💾 காப்பு (Backup) எடுக்கவும் — அமைப்புகள் பகுதியில் உள்ளது.' : '💾 Please take a backup — in the Settings section.');
+  }
+  const healthLine = healthBriefing(lang, store.medicines, store.appointments);
+  if (healthLine) assistantReminders.push(healthLine);
+  const festLine = festivalBriefing(lang);
+  if (festLine) assistantReminders.push(festLine);
   if (assistantReminders.length === 0) assistantReminders.push(L.remAllGood);
   const assistantLines = [
     `${L.todayIn}: ${fmt(sums.todayIn)}`,
@@ -1684,7 +1714,9 @@ export default function App() {
       ? `${L.houseTitle}: ${dueBills.map((b) => `${billDisplayName(b, lang)}, ${fmt(b.amount)}, ${billStatusText(b, lang)}`).join('. ')}`
       : '';
     const profitText = `${L.profitTitle}: ${L.monthlySummary} ${profitMonth.profit >= 0 ? L.profit : L.loss} ${fmt(Math.abs(profitMonth.profit))}`;
-    const text = [L.assistantGreeting, weatherText, ...assistantLines, houseText, profitText, pendingText, reminderText2, `${L.reminders}: ${assistantReminders.join(' ')}`].filter(Boolean).join('. ');
+    const td = tamilDate();
+    const tamilLine = lang === 'ta' ? `இன்று தமிழ் தேதி: ${td.monthTa} ${td.day}, ${td.yearName} வருடம்` : `Tamil date today: ${td.monthEn} ${td.day}, ${td.yearName} year`;
+    const text = [L.assistantGreeting, tamilLine, weatherText, ...assistantLines, houseText, profitText, pendingText, reminderText2, healthLine, festLine, `${L.reminders}: ${assistantReminders.join(' ')}`].filter(Boolean).join('. ');
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
     utterance.rate = 0.92;
@@ -1694,6 +1726,17 @@ export default function App() {
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
   };
+
+  if (store.pinHash && !unlocked) {
+    return (
+      <PinLockScreen
+        lang={lang}
+        pinHash={store.pinHash}
+        onUnlock={() => { try { sessionStorage.setItem('sps-unlocked', '1'); } catch { /* ignore */ } setUnlocked(true); }}
+        onResetPin={() => setStore((st) => ({ ...st, pinHash: undefined }))}
+      />
+    );
+  }
 
   return (
     <div className="app">
@@ -2084,6 +2127,74 @@ export default function App() {
                 <ul className="entry-list">{lorryTrips.slice(0, 3).map(lorryTripRow)}</ul>
               </Fold>
             )}
+            <div id="feature-calendar">
+            <Fold id="home-calendar" lang={lang} className="plain-card" defaultOpen={false}
+              title={lang === 'ta' ? '🪔 தமிழ் காலண்டர்' : '🪔 Tamil calendar'}
+              summary={(() => { const td = tamilDate(); return lang === 'ta' ? `${td.monthTa} ${td.day} · ${td.yearName}` : `${td.monthEn} ${td.day} · ${td.yearName}`; })()}>
+              <TamilCalendarSection lang={lang} />
+            </Fold>
+            </div>
+
+            <div id="feature-health">
+            <Fold id="home-health" lang={lang} className="plain-card" defaultOpen={false}
+              title={lang === 'ta' ? '💊 உடல்நலம் நினைவூட்டல்' : '💊 Health reminder'}
+              summary={healthBriefing(lang, store.medicines, store.appointments) || (lang === 'ta' ? 'மருந்து / டாக்டர் சந்திப்பு' : 'Medicine / doctor appointment')}>
+              <HealthSection
+                lang={lang}
+                medicines={store.medicines}
+                appointments={store.appointments}
+                onSaveMedicine={(m) => setStore((st) => ({ ...st, medicines: st.medicines.some((x) => x.id === m.id) ? st.medicines.map((x) => (x.id === m.id ? m : x)) : [m, ...st.medicines] }))}
+                onDeleteMedicine={(id) => setStore((st) => ({ ...st, medicines: st.medicines.filter((x) => x.id !== id) }))}
+                onSaveAppointment={(a) => setStore((st) => ({ ...st, appointments: st.appointments.some((x) => x.id === a.id) ? st.appointments.map((x) => (x.id === a.id ? a : x)) : [a, ...st.appointments] }))}
+                onDeleteAppointment={(id) => setStore((st) => ({ ...st, appointments: st.appointments.filter((x) => x.id !== id) }))}
+                onToast={setToast}
+              />
+            </Fold>
+            </div>
+
+            <div id="feature-invoice">
+            <Fold id="home-invoice" lang={lang} className="plain-card" defaultOpen={false}
+              title={lang === 'ta' ? '🧾 GST விற்பனை பில்' : '🧾 GST sale invoice'}
+              summary={store.invoices.length ? `${store.invoices.length} ${lang === 'ta' ? 'பில்கள்' : 'invoices'}` : (lang === 'ta' ? 'புதிய பில் உருவாக்கவும்' : 'Create a new invoice')}>
+              <InvoiceSection
+                lang={lang}
+                invoices={store.invoices}
+                onSave={(inv) => setStore((st) => ({ ...st, invoices: [inv, ...st.invoices] }))}
+                onDelete={(id) => setStore((st) => ({ ...st, invoices: st.invoices.filter((x) => x.id !== id) }))}
+                onToast={setToast}
+              />
+            </Fold>
+            </div>
+
+            <div id="feature-settings">
+            <Fold id="home-settings" lang={lang} className="plain-card" defaultOpen={false}
+              title={lang === 'ta' ? '⚙️ அமைப்புகள் · PIN · காப்பு' : '⚙️ Settings · PIN · Backup'}
+              summary={store.lastBackupAt ? `${lang === 'ta' ? 'கடைசி காப்பு' : 'Last backup'}: ${fmtDate(store.lastBackupAt, lang)}` : (lang === 'ta' ? '⚠️ காப்பு எடுக்கவும்' : '⚠️ Take a backup')}>
+              <SettingsSection
+                lang={lang}
+                pinHash={store.pinHash}
+                lastBackupAt={store.lastBackupAt}
+                onSetPin={(hash) => {
+                  setStore((st) => ({ ...st, pinHash: hash ?? undefined }));
+                  try { sessionStorage.setItem('sps-unlocked', '1'); } catch { /* ignore */ }
+                  setUnlocked(true);
+                }}
+                getBackupJson={() => JSON.stringify({ app: 'S.P.S Nel Kanakku', exportedAt: new Date().toISOString(), data: store }, null, 2)}
+                onImportBackup={(data) => {
+                  const raw = (data as { data?: unknown })?.data ?? data;
+                  if (!raw || typeof raw !== 'object') return false;
+                  const parsed = raw as Partial<Store>;
+                  if (!Array.isArray(parsed.entries) && !Array.isArray(parsed.stock)) return false;
+                  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed)); } catch { return false; }
+                  setStore(loadStore());
+                  return true;
+                }}
+                onBackupDone={() => setStore((st) => ({ ...st, lastBackupAt: today }))}
+                onToast={setToast}
+              />
+            </Fold>
+            </div>
+
             <Fold id="home-about" lang={lang} className="about-card" defaultOpen={false}
               title={<span className="about-head-inline"><span className="about-logo"><SpsLogo /></span>{L.aboutTitle}</span>}
               summary={`${L.founderRole}: ${L.founderName} · MD: ${L.mdName}`}>
@@ -2288,6 +2399,7 @@ export default function App() {
             monthPrefix={monthPrefix}
             onToast={setToast}
             store={store}
+            onSaveSeasons={(seasons) => setStore((st) => ({ ...st, seasons }))}
           />
         )}
       </main>
@@ -2348,6 +2460,12 @@ export default function App() {
         openHouse={() => setPage('house')}
         openContacts={() => setPage('contacts')}
         openDocuments={() => setPage('documents')}
+        openFeature={(feature) => {
+          setPage('home');
+          window.setTimeout(() => document.getElementById(`feature-${feature}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+        }}
+        healthLine={healthLine}
+        festivalLine={festLine}
       />
 
       {toast && (
@@ -2990,6 +3108,9 @@ function AssistantBot(props: {
   openHouse: () => void;
   openContacts: () => void;
   openDocuments: () => void;
+  openFeature: (feature: 'invoice' | 'health' | 'calendar') => void;
+  healthLine: string;
+  festivalLine: string;
 }) {
   const lang = props.lang;
   const L = t[lang];
@@ -3035,6 +3156,9 @@ function AssistantBot(props: {
       { label: ta ? '🧾 வீட்டு பில் சேர்' : '🧾 Add house bill', action: 'house-add' },
       { label: ta ? '📇 தொடர்பு சேர்' : '📇 Add contact', action: 'contacts' },
       { label: ta ? '🗂 முக்கிய ஆவணங்கள்' : '🗂 Important documents', action: 'documents' },
+      { label: ta ? '🧾 GST பில்' : '🧾 GST invoice', action: 'invoice' },
+      { label: ta ? '💊 மருந்து / உடல்நலம்' : '💊 Medicine / health', action: 'health' },
+      { label: ta ? '🪔 தமிழ் காலண்டர்' : '🪔 Tamil calendar', action: 'calendar' },
       { label: ta ? '🌦 வானிலை' : '🌦 Weather', action: 'weather' },
       { label: ta ? '❓ App eppadi use panradhu?' : '❓ How to use this app?', action: 'guide' },
     ] as BotChip[],
@@ -3230,6 +3354,9 @@ function AssistantBot(props: {
     else if (action === 'house-add') { setFlow({ kind: 'house', step: 'type' }); botSay(B.askBillType); }
     else if (action === 'briefing') { setFlow(null); botSay(B.briefingAns()); props.speakBriefing(); }
     else if (action === 'contacts') { setFlow(null); botSay(ta ? 'தொடர்புகள் பக்கம் திறந்துவிட்டேன் 📇 பெயரும் WhatsApp எண்ணும் போட்டு சேமிக்கவும். பிறகு கடன்/பில் நினைவூட்டல் ஒரே அழுத்தில் WhatsApp-இல் அனுப்பலாம்.' : 'Opened Contacts 📇 Save name and WhatsApp number. Then kadan/bill reminders can be sent on WhatsApp in one tap.'); setOpen(false); props.openContacts(); }
+    else if (action === 'invoice') { setFlow(null); botSay(ta ? 'GST பில் பகுதி திறந்துவிட்டேன் 🧾 முகப்பில் உள்ள பகுதியை விரித்து வாங்குபவர் பெயர், மூட்டை, கிலோ, விலை போடவும். Print/PDF மற்றும் WhatsApp அனுப்பலாம்.' : 'Opened the GST invoice section 🧾 Expand it on Home and enter buyer, bags, kg and rate. You can Print/PDF or send on WhatsApp.'); setOpen(false); props.openFeature('invoice'); }
+    else if (action === 'health') { setFlow(null); botSay(props.healthLine || (ta ? 'உடல்நலம் பகுதி திறந்துவிட்டேன் 💊 மருந்து நேரம் மற்றும் டாக்டர் சந்திப்பு சேர்க்கவும். நான் காலை அறிக்கையில் நினைவூட்டுவேன்.' : 'Opened Health 💊 Add medicine times and doctor appointments. I will remind you in the morning briefing.')); setOpen(false); props.openFeature('health'); }
+    else if (action === 'calendar') { const td = tamilDate(); setFlow(null); botSay((ta ? `இன்று தமிழ் தேதி: ${td.monthTa} ${td.day}, ${td.yearName} வருடம் (தோராயமானது).` : `Tamil date today: ${td.monthEn} ${td.day}, ${td.yearName} year (approximate).`) + (props.festivalLine ? `\n${props.festivalLine}` : '')); setOpen(false); props.openFeature('calendar'); }
     else if (action === 'documents') { setFlow(null); botSay(ta ? 'முக்கிய ஆவணங்கள் பக்கம் திறந்துவிட்டேன் 🗂 பில்/ரசீது போட்டோ எடுத்து பெயர் போட்டு சேமிக்கவும். எப்போது வேண்டுமானாலும் பார்க்கலாம், பதிவிறக்கம் செய்யலாம்.' : 'Opened Important documents 🗂 Take a bill/receipt photo, give it a name and save. View or download it anytime.'); setOpen(false); props.openDocuments(); }
   };
 
@@ -3418,6 +3545,9 @@ function AssistantBot(props: {
     // Free text understanding
     if (/(contact|தொடர்பு|whatsapp.*(number|எண்)|phone number|போன் எண்)/i.test(low)) { startFlow('contacts'); return; }
     if (/(document|ஆவணம்|ஆவணங்கள்|vault|bill photo|பில் போட்டோ)/i.test(low)) { startFlow('documents'); return; }
+    if (/(invoice|gst|பில் போட|விற்பனை பில்)/i.test(low)) { startFlow('invoice'); return; }
+    if (/(medicine|மருந்து|doctor|டாக்டர்|health|உடல்நலம்)/i.test(low)) { startFlow('health'); return; }
+    if (/(tamil calendar|தமிழ் காலண்டர்|பஞ்சாங்கம்|festival|பண்டிகை|நல்ல நாள்)/i.test(low)) { startFlow('calendar'); return; }
     if (/(bill|பில்|jio|ஜியோ)/i.test(low)) {
       const bt = detectBillType(low);
       const { amount } = parseSpokenAmount(text);
@@ -4173,6 +4303,7 @@ function ReportPage(props: {
   monthPrefix: string;
   onToast: (msg: string) => void;
   store: Store;
+  onSaveSeasons: (seasons: SeasonDef[]) => void;
 }) {
   const L = t[props.lang];
   const { sums, balance, stockNow } = props;
@@ -4425,6 +4556,19 @@ function ReportPage(props: {
         <button type="button" className="big-btn print-btn" onClick={() => printReport('year')}>
           {L.printYearReport}
         </button>
+      </Fold>
+
+      <Fold id="report-season" lang={props.lang} className="report-card" defaultOpen={false}
+        title={props.lang === 'ta' ? '🌾 பருவ அறிக்கை (சம்பா / குறுவை / நவரை)' : '🌾 Season report (Samba / Kuruvai / Navarai)'}
+        summary={props.lang === 'ta' ? 'பருவ வாரியாக லாபம்' : 'Profit by season'}>
+        <SeasonReportSection
+          lang={props.lang}
+          entries={props.entries}
+          stock={props.store.stock}
+          seasons={props.store.seasons}
+          onSaveSeasons={(seasons) => props.onSaveSeasons(seasons)}
+          onToast={props.onToast}
+        />
       </Fold>
 
       <Fold id="report-last7" lang={props.lang} className="report-card" defaultOpen={false} title={`🧾 ${L.last7Days}`} summary={fmt(last7.reduce((a, d) => a + d.total, 0))}>
