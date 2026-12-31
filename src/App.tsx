@@ -532,27 +532,29 @@ function SpsLogo() {
       </defs>
       <path d="M70 6 L122 20 V68 C122 102 100 124 70 134 C40 124 18 102 18 68 V20 Z" fill="url(#spsShield)" stroke="url(#spsGold)" strokeWidth="6" />
       <path d="M70 15 L113 27 V68 C113 96 95 115 70 124 C45 115 27 96 27 68 V27 Z" fill="none" stroke="#f2cd72" strokeWidth="1.6" opacity="0.75" />
+      {/* Wreath hugs the far left/right edges, clear of the letters */}
+      <path d="M27 112 C22 84 23 56 31 34" stroke="#d9a441" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <path d="M113 112 C118 84 117 56 109 34" stroke="#d9a441" strokeWidth="2.4" fill="none" strokeLinecap="round" />
       {grains.map((i) => {
-        const y = 108 - i * 13;
-        const x = 34 - Math.sin(i * 0.55) * 4;
+        const y = 104 - i * 13;
+        const x = 25 + Math.sin(i * 0.6) * 2;
         return (
           <g key={`l${i}`}>
-            <ellipse cx={x} cy={y} rx="10" ry="4.6" fill={i % 2 ? '#e8b84b' : '#f2cd72'} transform={`rotate(${-52 + i * 7} ${x} ${y})`} />
-            <ellipse cx={140 - x} cy={y} rx="10" ry="4.6" fill={i % 2 ? '#f2cd72' : '#e8b84b'} transform={`rotate(${52 - i * 7} ${140 - x} ${y})`} />
+            <ellipse cx={x} cy={y} rx="6" ry="2.8" fill={i % 2 ? '#e8b84b' : '#f2cd72'} transform={`rotate(${-55 + i * 6} ${x} ${y})`} />
+            <ellipse cx={140 - x} cy={y} rx="6" ry="2.8" fill={i % 2 ? '#f2cd72' : '#e8b84b'} transform={`rotate(${55 - i * 6} ${140 - x} ${y})`} />
           </g>
         );
       })}
-      <path d="M36 114 C30 84 32 58 42 36" stroke="#d9a441" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <path d="M104 114 C110 84 108 58 98 36" stroke="#d9a441" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <g transform="translate(70 34)">
-        <path d="M0 14 C0 4 0 -4 0 -12" stroke="#f2cd72" strokeWidth="3" strokeLinecap="round" />
-        <ellipse cx="-7" cy="-4" rx="7" ry="3.4" fill="#f2cd72" transform="rotate(-38 -7 -4)" />
-        <ellipse cx="7" cy="-4" rx="7" ry="3.4" fill="#e8b84b" transform="rotate(38 7 -4)" />
-        <ellipse cx="-6" cy="5" rx="7" ry="3.4" fill="#e8b84b" transform="rotate(-38 -6 5)" />
-        <ellipse cx="6" cy="5" rx="7" ry="3.4" fill="#f2cd72" transform="rotate(38 6 5)" />
+      <g transform="translate(70 32)">
+        <path d="M0 12 C0 3 0 -4 0 -11" stroke="#f2cd72" strokeWidth="2.6" strokeLinecap="round" />
+        <ellipse cx="-6" cy="-4" rx="6" ry="3" fill="#f2cd72" transform="rotate(-38 -6 -4)" />
+        <ellipse cx="6" cy="-4" rx="6" ry="3" fill="#e8b84b" transform="rotate(38 6 -4)" />
+        <ellipse cx="-5" cy="4" rx="6" ry="3" fill="#e8b84b" transform="rotate(-38 -5 4)" />
+        <ellipse cx="5" cy="4" rx="6" ry="3" fill="#f2cd72" transform="rotate(38 5 4)" />
       </g>
-      <text x="70" y="86" textAnchor="middle" fontFamily="Georgia, 'Times New Roman', serif" fontSize="34" fontWeight="800" letterSpacing="1" fill="url(#spsGold)">S.P.S</text>
-      <path d="M46 98 H94" stroke="#f2cd72" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M50 98 H90" stroke="#f2cd72" strokeWidth="2.4" strokeLinecap="round" />
+      {/* Letters render last, on top of everything, with a dark outline so they always read clearly */}
+      <text x="70" y="86" textAnchor="middle" fontFamily="Georgia, 'Times New Roman', serif" fontSize="30" fontWeight="800" letterSpacing="0.5" textLength="68" lengthAdjust="spacingAndGlyphs" fill="url(#spsGold)" stroke="#0b3319" strokeWidth="0.8" paintOrder="stroke">S.P.S</text>
       <circle cx="70" cy="108" r="3.4" fill="#f2cd72" />
     </svg>
   );
