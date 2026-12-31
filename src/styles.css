@@ -25,7 +25,7 @@ button:active { transform: scale(0.98); }
   border-bottom: 1px solid #e8dfc4;
 }
 .header-brand { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
-.sps-logo { width: 54px; height: 54px; flex: 0 0 auto; }
+.sps-logo { width: 78px; height: 78px; flex: 0 0 auto; filter: drop-shadow(0 3px 6px rgba(20,83,42,0.28)); }
 .header-text { min-width: 0; }
 .header-text h1 {
   font-family: Georgia, "Times New Roman", serif;
@@ -201,7 +201,7 @@ button:active { transform: scale(0.98); }
 }
 .about-head { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .about-logo { display: inline-flex; }
-.about-logo .sps-logo { width: 44px; height: 44px; }
+.about-logo .sps-logo { width: 66px; height: 66px; }
 .about-title { font-family: Georgia, serif; font-size: 20px; letter-spacing: 0.5px; color: #14532a; overflow-wrap: anywhere; }
 .leader { padding: 8px 2px 2px; }
 .leader-role { font-size: 12.5px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #b8860b; overflow-wrap: anywhere; }
@@ -366,5 +366,77 @@ button:active { transform: scale(0.98); }
   .qa-btn { font-size: 15.5px; min-height: 82px; }
   .entry-amount { font-size: 16px; }
   .header-text h1 { font-size: 24px; }
-  .sps-logo { width: 48px; height: 48px; }
+  .sps-logo { width: 68px; height: 68px; }
 }
+
+/* ---------- Assistant Bot ---------- */
+.bot-fab {
+  position: fixed; right: max(14px, calc(50vw - 266px)); bottom: 92px; z-index: 45;
+  display: flex; align-items: center; gap: 7px;
+  background: linear-gradient(180deg, #1f7a3d, #14532a); color: #fff8dd;
+  border: 2px solid #e8b84b; border-radius: 999px; padding: 11px 18px;
+  font-size: 16px; font-weight: 800; box-shadow: 0 8px 22px rgba(20,83,42,0.4);
+}
+.bot-fab-icon { font-size: 22px; line-height: 1; }
+.bot-overlay {
+  position: fixed; inset: 0; z-index: 60; background: rgba(18,38,22,0.55);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.bot-panel {
+  width: 100%; max-width: 560px; height: min(92dvh, 760px);
+  background: #fffdf4; border-radius: 22px 22px 0 0; overflow: hidden;
+  display: flex; flex-direction: column; box-shadow: 0 -10px 40px rgba(0,0,0,0.35);
+}
+.bot-head {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  background: linear-gradient(180deg, #1c6b36, #14532a); color: #fff8dd;
+  border-bottom: 3px solid #e8b84b;
+}
+.bot-avatar .sps-logo { width: 52px; height: 52px; filter: none; }
+.bot-head-text { flex: 1; min-width: 0; }
+.bot-title { font-size: 18px; font-weight: 800; letter-spacing: 0.3px; }
+.bot-subtitle { font-size: 13px; color: #f2cd72; overflow-wrap: anywhere; }
+.bot-speak-toggle { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: #fff8dd; flex: 0 0 auto; }
+.bot-speak-toggle input { width: 18px; height: 18px; accent-color: #e8b84b; }
+.bot-close {
+  flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
+  background: rgba(255,248,221,0.16); color: #fff8dd; border: 1.5px solid #e8b84b;
+  font-size: 17px; font-weight: 800;
+}
+.bot-msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #faf7ee; }
+.bot-msg-row { display: flex; gap: 8px; align-items: flex-end; }
+.bot-msg-row.user { justify-content: flex-end; }
+.bot-msg-avatar .sps-logo { width: 34px; height: 34px; filter: none; }
+.bot-msg {
+  max-width: 82%; padding: 11px 14px; border-radius: 17px; font-size: 15.5px; line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 2px 8px rgba(90,100,50,0.12);
+}
+.bot-msg.bot { background: #fff; color: #22301f; border: 1px solid #e8dfc4; border-bottom-left-radius: 5px; }
+.bot-msg.user { background: #14532a; color: #fff8dd; border-bottom-right-radius: 5px; }
+.bot-listen { background: none; border: none; font-size: 16px; padding: 2px 0 2px 8px; vertical-align: middle; }
+.bot-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 2px 42px; }
+.bot-chip {
+  background: #fff; color: #14532a; border: 1.8px solid #c9a227; border-radius: 999px;
+  padding: 10px 15px; font-size: 15px; font-weight: 700; box-shadow: 0 2px 7px rgba(90,100,50,0.12);
+  overflow-wrap: anywhere; text-align: left;
+}
+.bot-chip:active { background: #e4f3e2; }
+.bot-input-row {
+  display: flex; gap: 8px; align-items: center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: #fffdf4; border-top: 1px solid #e8dfc4;
+}
+.bot-input-row .mic-btn { flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%; font-size: 21px; padding: 0; }
+.bot-input {
+  flex: 1; min-width: 0; height: 52px; border: 1.8px solid #c9d6b8; border-radius: 999px;
+  padding: 0 17px; font-size: 16px; background: #fff; color: #22301f;
+}
+.bot-send {
+  flex: 0 0 auto; height: 52px; padding: 0 20px; border: none; border-radius: 999px;
+  background: linear-gradient(180deg, #1f7a3d, #14532a); color: #fff8dd; font-size: 15.5px; font-weight: 800;
+}
+@media (max-width: 430px) {
+  .bot-speak-toggle span { display: none; }
+  .bot-msg { max-width: 86%; }
+  .bot-chips { padding-left: 0; }
+}
+.bot-input-row .mic-btn.listening { width: auto; border-radius: 999px; padding: 0 14px; font-size: 14px; }

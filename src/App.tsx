@@ -519,7 +519,7 @@ function SpsLogo() {
           <stop offset="100%" stopColor="#b8860b" />
         </linearGradient>
       </defs>
-      <path d="M70 6 L122 20 V68 C122 102 100 124 70 134 C40 124 18 102 18 68 V20 Z" fill="url(#spsShield)" stroke="url(#spsGold)" strokeWidth="5" />
+      <path d="M70 6 L122 20 V68 C122 102 100 124 70 134 C40 124 18 102 18 68 V20 Z" fill="url(#spsShield)" stroke="url(#spsGold)" strokeWidth="6" />
       <path d="M70 15 L113 27 V68 C113 96 95 115 70 124 C45 115 27 96 27 68 V27 Z" fill="none" stroke="#f2cd72" strokeWidth="1.6" opacity="0.75" />
       {grains.map((i) => {
         const y = 108 - i * 13;
@@ -540,7 +540,7 @@ function SpsLogo() {
         <ellipse cx="-6" cy="5" rx="7" ry="3.4" fill="#e8b84b" transform="rotate(-38 -6 5)" />
         <ellipse cx="6" cy="5" rx="7" ry="3.4" fill="#f2cd72" transform="rotate(38 6 5)" />
       </g>
-      <text x="70" y="86" textAnchor="middle" fontFamily="Georgia, 'Times New Roman', serif" fontSize="31" fontWeight="800" letterSpacing="1" fill="url(#spsGold)">S.P.S</text>
+      <text x="70" y="86" textAnchor="middle" fontFamily="Georgia, 'Times New Roman', serif" fontSize="34" fontWeight="800" letterSpacing="1" fill="url(#spsGold)">S.P.S</text>
       <path d="M46 98 H94" stroke="#f2cd72" strokeWidth="2.4" strokeLinecap="round" />
       <circle cx="70" cy="108" r="3.4" fill="#f2cd72" />
     </svg>
@@ -1180,6 +1180,22 @@ export default function App() {
         )}
       </main>
 
+      <AssistantBot
+        lang={lang}
+        balance={balance}
+        todayIn={sums.todayIn}
+        todayOut={sums.todayOut}
+        todayDaily={sums.todayDaily}
+        monthDaily={sums.monthDaily}
+        stockNow={stockNow}
+        stockByType={stockByType}
+        pending={people.map((p) => ({ name: p.name, net: p.received - p.sent })).filter((p) => p.net !== 0).sort((a, b) => Math.abs(b.net) - Math.abs(a.net))}
+        onSaveEntry={(e) => { setStore((s) => ({ ...s, entries: [e, ...s.entries] })); setToast(L.saved); }}
+        onSaveDaily={(d) => { setStore((s) => ({ ...s, dailyExpenses: [d, ...s.dailyExpenses] })); setToast(L.saved); }}
+        onSaveStock={(st) => { setStore((s) => ({ ...s, stock: [st, ...s.stock] })); setToast(L.saved); }}
+        goAdd={(tab) => { setAddTab(tab); setPage('add'); }}
+      />
+
       {toast && <div className="toast" role="status">{toast}</div>}
 
       <nav className="bottom-menu" aria-label="Menu">
@@ -1203,6 +1219,426 @@ export default function App() {
     </div>
   );
 }
+
+/* ---------------- S.P.S Assistant Bot ---------------- */
+
+interface BotMsg { id: string; from: 'bot' | 'user'; text: string }
+interface BotChip { label: string; action: string }
+type BotFlow =
+  | { kind: 'daily'; step: 'category' | 'amount' | 'note'; category?: DailyCategory; amount?: number }
+  | { kind: 'money'; dir: 'in' | 'out'; step: 'person' | 'amount' | 'note'; person?: string; amount?: number }
+  | { kind: 'stock'; step: 'dir' | 'bags' | 'person'; dir?: 'in' | 'out'; bags?: number }
+  | { kind: 'guide'; step: number }
+  | { kind: 'confirm'; save: () => string; desc: string }
+  | { kind: 'clarify'; amount: number; name: string }
+  | null;
+
+const BOT_DAILY_WORDS: { cat: DailyCategory; words: string[] }[] = [
+  { cat: 'tea', words: ['டீ', 'tea', 'காபி', 'coffee'] },
+  { cat: 'food', words: ['சாப்பாடு', 'food', 'சாப்பிட', 'tiffin', 'டிபன்', 'hotel', 'ஹோட்டல்'] },
+  { cat: 'petrol', words: ['petrol', 'பெட்ரோல்', 'diesel', 'டீசல்'] },
+  { cat: 'travel', words: ['travel', 'பயணம்', 'bus', 'பஸ்', 'auto', 'ஆட்டோ'] },
+  { cat: 'medicine', words: ['medicine', 'மருந்து', 'medical', 'hospital', 'ஆஸ்பத்திரி'] },
+  { cat: 'mobile', words: ['mobile', 'recharge', 'ரீசார்ஜ்', 'மொபைல்'] },
+  { cat: 'home', words: ['வீடு', 'home', 'house', 'காய்கறி', 'vegetable', 'grocery', 'மளிகை'] },
+];
+
+function AssistantBot(props: {
+  lang: Lang;
+  balance: number;
+  todayIn: number;
+  todayOut: number;
+  todayDaily: number;
+  monthDaily: number;
+  stockNow: { bags: number; kg: number };
+  stockByType: { type: string; bags: number; kg: number }[];
+  pending: { name: string; net: number }[];
+  onSaveEntry: (e: Entry) => void;
+  onSaveDaily: (d: DailyExpense) => void;
+  onSaveStock: (s: StockEntry) => void;
+  goAdd: (tab: 'in' | 'out' | 'stock' | 'daily') => void;
+}) {
+  const lang = props.lang;
+  const L = t[lang];
+  const ta = lang === 'ta';
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState('');
+  const [flow, setFlow] = useState<BotFlow>(null);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [msgs, setMsgs] = useState<BotMsg[]>([]);
+  const scrollRef = { current: null as HTMLDivElement | null };
+
+  const B = {
+    title: ta ? 'S.P.S உதவி' : 'S.P.S Assistant',
+    help: ta ? 'உதவி' : 'Help',
+    greet: ta
+      ? 'வணக்கம்! நான் S.P.S உதவியாளர். தினசரி செலவு, பணம் வந்தது/போனது எல்லாம் இங்கேயே சேர்க்கலாம். கீழே ஒரு பொத்தானை அழுத்தவும், அல்லது எழுதவும் / பேசவும். எ.கா. “டீ 50”'
+      : 'Vanakkam! I am the S.P.S assistant. Add daily expenses, money in/out right here. Tap a button below, or type / speak. e.g. “Tea 50”',
+    placeholder: ta ? 'இங்கே எழுதவும்… எ.கா. டீ 50' : 'Type here… e.g. Tea 50',
+    send: ta ? 'அனுப்பு' : 'Send',
+    close: ta ? 'மூடு' : 'Close',
+    chips: [
+      { label: ta ? '🧾 தினசரி செலவு சேர்' : '🧾 Add daily expense', action: 'daily' },
+      { label: ta ? '⬇️ பணம் வந்தது' : '⬇️ Money received', action: 'in' },
+      { label: ta ? '⬆️ பணம் போனது' : '⬆️ Money sent', action: 'out' },
+      { label: ta ? '🌾 நெல் மூட்டை' : '🌾 Paddy bags', action: 'stock' },
+      { label: ta ? '💰 Balance evlo?' : '💰 What is my balance?', action: 'balance' },
+      { label: ta ? '📦 Stock evlo?' : '📦 How much stock?', action: 'stockq' },
+      { label: ta ? '📅 இன்றைய நிலவரம்' : "📅 Today's summary", action: 'today' },
+      { label: ta ? '👥 யார் pending?' : '👥 Who is pending?', action: 'pending' },
+      { label: ta ? '❓ App eppadi use panradhu?' : '❓ How to use this app?', action: 'guide' },
+    ] as BotChip[],
+    askDailyCat: ta ? 'என்ன செலவு? கீழே தேர்ந்தெடுக்கவும்:' : 'What expense? Choose below:',
+    askAmount: ta ? 'எவ்வளவு ரூபாய்? எண்ணை எழுதவும் அல்லது பேசவும். எ.கா. 500' : 'How many rupees? Type or speak the number. e.g. 500',
+    askNote: ta ? 'குறிப்பு ஏதாவது உள்ளதா? இல்லை என்றால் “வேண்டாம்” அழுத்தவும்.' : 'Any note? If not, tap “No note”.',
+    noNote: ta ? 'வேண்டாம்' : 'No note',
+    askPersonIn: ta ? 'யாரிடமிருந்து பணம் வந்தது? பெயரை எழுதவும் / பேசவும்.' : 'Who did the money come from? Type / speak the name.',
+    askPersonOut: ta ? 'யாருக்கு பணம் கொடுத்தீர்கள்? பெயரை எழுதவும் / பேசவும்.' : 'Who did you give the money to? Type / speak the name.',
+    askStockDir: ta ? 'மூட்டை வந்ததா, போனதா?' : 'Bags received or sent out?',
+    bagsIn: ta ? '⬇️ மூட்டை வந்தது' : '⬇️ Bags received',
+    bagsOut: ta ? '⬆️ மூட்டை போனது' : '⬆️ Bags sent out',
+    askBags: ta ? 'எத்தனை மூட்டை? எண்ணை எழுதவும்.' : 'How many bags? Type the number.',
+    askStockPerson: ta ? 'யாரிடமிருந்து / யாருக்கு? பெயரை எழுதவும். லாரி விவரம் போட வேண்டுமானால் “சேர்” பக்கத்தில் மூட்டை பகுதியில் போடலாம்.' : 'From whom / to whom? Type the name. For lorry details, use the Bags section in the Add page.',
+    yes: ta ? '✅ ஆம், சேமி' : '✅ Yes, save',
+    no: ta ? '❌ வேண்டாம்' : '❌ No',
+    cancelled: ta ? 'சரி, சேமிக்கவில்லை. வேறு என்ன உதவி வேண்டும்?' : 'Okay, not saved. What else can I help with?',
+    confirmQ: ta ? 'இதை சேமிக்கவா?' : 'Shall I save this?',
+    notUnderstood: ta
+      ? 'மன்னிக்கவும், புரியவில்லை. கீழே உள்ள பொத்தான்களை பயன்படுத்தவும், அல்லது “டீ 50”, “முருகன் 50000 வந்தது” என்று எழுதவும்.'
+      : 'Sorry, I did not understand. Use the buttons below, or type like “Tea 50” or “Murugan 50000 received”.',
+    amountError: ta ? 'தொகை புரியவில்லை. எண்ணில் எழுதவும். எ.கா. 500' : 'I could not read the amount. Please type a number. e.g. 500',
+    clarifyQ: (name: string, amount: number) => ta
+      ? `${name} — ${fmt(amount)}. இது பணம் வந்ததா, போனதா, தினசரி செலவா?`
+      : `${name} — ${fmt(amount)}. Is this money received, money sent, or a daily expense?`,
+    dailySaved: (cat: DailyCategory, amount: number, todayTotal: number) => ta
+      ? `சேமித்துவிட்டேன் ✓ ${L.categoriesDaily[cat]} — ${fmt(amount)}. இன்று தினசரி செலவு மொத்தம்: ${fmt(todayTotal)}.`
+      : `Saved ✓ ${L.categoriesDaily[cat]} — ${fmt(amount)}. Today's daily expenses total: ${fmt(todayTotal)}.`,
+    moneySaved: (dir: 'in' | 'out', person: string, amount: number) => ta
+      ? `சேமித்துவிட்டேன் ✓ ${person} — ${fmt(amount)} ${dir === 'in' ? 'வந்தது' : 'கொடுத்தது'}.`
+      : `Saved ✓ ${person} — ${fmt(amount)} ${dir === 'in' ? 'received' : 'sent'}.`,
+    stockSaved: (dir: 'in' | 'out', bags: number, person: string, now: number) => ta
+      ? `சேமித்துவிட்டேன் ✓ ${bags} மூட்டை ${dir === 'in' ? 'வந்தது' : 'போனது'} (${person}). இப்போது இருப்பு: ${now} மூட்டை.`
+      : `Saved ✓ ${bags} bags ${dir === 'in' ? 'received' : 'sent out'} (${person}). Stock now: ${now} bags.`,
+    balanceAns: ta
+      ? `உங்கள் மொத்த இருப்பு: ${fmt(props.balance)}. இன்று வந்தது ${fmt(props.todayIn)}, இன்று போனது ${fmt(props.todayOut)}.`
+      : `Your total balance: ${fmt(props.balance)}. Today in ${fmt(props.todayIn)}, today out ${fmt(props.todayOut)}.`,
+    stockAns: () => {
+      const lines = props.stockByType.map((r) => `🌾 ${r.type ? paddyTypeLabel(r.type, lang) : L.typeNotNoted}: ${r.bags} ${L.bags}${r.kg ? ` (${r.kg} ${L.kg})` : ''}`);
+      return (ta
+        ? `இப்போது நெல் இருப்பு: ${props.stockNow.bags} மூட்டை${props.stockNow.kg ? `, ${props.stockNow.kg} கிலோ` : ''}.`
+        : `Paddy stock now: ${props.stockNow.bags} bags${props.stockNow.kg ? `, ${props.stockNow.kg} kg` : ''}.`)
+        + (lines.length ? '\n' + lines.join('\n') : '');
+    },
+    todayAns: ta
+      ? `இன்றைய நிலவரம்:\n⬇️ பணம் வந்தது: ${fmt(props.todayIn)}\n⬆️ பணம் போனது: ${fmt(props.todayOut)}\n🧾 தினசரி செலவு: ${fmt(props.todayDaily)} (இந்த மாதம்: ${fmt(props.monthDaily)})\n💰 இருப்பு: ${fmt(props.balance)}\n🌾 நெல் இருப்பு: ${props.stockNow.bags} மூட்டை`
+      : `Today's summary:\n⬇️ Money in: ${fmt(props.todayIn)}\n⬆️ Money out: ${fmt(props.todayOut)}\n🧾 Daily expenses: ${fmt(props.todayDaily)} (this month: ${fmt(props.monthDaily)})\n💰 Balance: ${fmt(props.balance)}\n🌾 Paddy stock: ${props.stockNow.bags} bags`,
+    pendingAns: () => props.pending.length === 0
+      ? (ta ? 'நிலுவை யாரும் இல்லை ✓' : 'No pending balances ✓')
+      : (ta ? 'பண நிலுவை உள்ளவர்கள்:\n' : 'People with pending balance:\n') +
+        props.pending.slice(0, 5).map((p) => `• ${p.name}: ${fmt(Math.abs(p.net))} — ${p.net > 0 ? L.netReceivedMore : L.netSentMore}`).join('\n'),
+    guideSteps: ta ? [
+      '1️⃣ முகப்பு (🏠): இன்றைய நிலவரம், இருப்பு, நெல் இருப்பு எல்லாம் இங்கே தெரியும்.',
+      '2️⃣ சேர் (➕): பணம் வந்தது, பணம் போனது, நெல் மூட்டை, தினசரி செலவு — நான்கும் இங்கே சேர்க்கலாம். லாரி விவரமும் மூட்டை பகுதியில் போடலாம்.',
+      '3️⃣ ஆட்கள் (👥): யார் எவ்வளவு கொடுத்தார், யாருக்கு எவ்வளவு கொடுத்தோம் என்று பெயர் வாரியாக தெரியும்.',
+      '4️⃣ அறிக்கை (📊): இன்று / வாரம் / மாதம் அறிக்கை, WhatsApp-க்கு அனுப்பும் அறிக்கை, லாரி பயணங்கள் இங்கே உள்ளன.',
+      '5️⃣ இந்த உதவி பொத்தான்: என்னிடம் பேசியே செலவு சேர்க்கலாம். எ.கா. 🎤 அழுத்தி “டீ ஐம்பது” என்று சொல்லவும். அவ்வளவுதான்! ✓',
+    ] : [
+      '1️⃣ Home (🏠): today’s summary, balance and paddy stock are shown here.',
+      '2️⃣ Add (➕): money received, money sent, paddy bags and daily expenses — add all four here. Lorry details go in the Bags section.',
+      '3️⃣ People (👥): see person-wise who gave how much and who we gave to.',
+      '4️⃣ Report (📊): today / week / month report, WhatsApp report and lorry trips are here.',
+      '5️⃣ This Help button: just speak to me to add an expense. e.g. tap 🎤 and say “Tea fifty”. That’s all! ✓',
+    ],
+    next: ta ? 'அடுத்து ▶' : 'Next ▶',
+    guideDone: ta ? 'முடிந்தது ✓ வேறு என்ன உதவி வேண்டும்?' : 'Done ✓ What else can I help with?',
+    autoSpeakLabel: ta ? '🔊 பதிலை பேசு' : '🔊 Speak replies',
+    openAdd: ta ? 'சேர் பக்கம் திற' : 'Open Add page',
+  };
+
+  const speak = (text: string) => {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[🧾⬇️⬆️🌾💰📦📅👥❓✅❌🔊🎤🏠➕📊1️⃣2️⃣3️⃣4️⃣5️⃣•]/g, ''));
+    u.lang = ta ? 'ta-IN' : 'en-IN';
+    u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  };
+
+  const botSay = (text: string) => {
+    setMsgs((m) => [...m, { id: uid(), from: 'bot', text }]);
+    if (autoSpeak) speak(text);
+  };
+  const userSay = (text: string) => setMsgs((m) => [...m, { id: uid(), from: 'user', text }]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [msgs, open]);
+
+  const openBot = () => {
+    setOpen(true);
+    if (msgs.length === 0) setMsgs([{ id: uid(), from: 'bot', text: B.greet }]);
+  };
+
+  const saveDaily = (category: DailyCategory, amount: number, note: string) => {
+    props.onSaveDaily({ id: uid(), category, amount, date: todayStr(), note });
+    return B.dailySaved(category, amount, props.todayDaily + amount);
+  };
+  const saveMoney = (dir: 'in' | 'out', person: string, amount: number, note: string) => {
+    props.onSaveEntry({
+      id: uid(), type: dir, person, amount, date: todayStr(),
+      category: dir === 'in' ? 'sale' : 'other', note, mode: 'cash',
+    });
+    return B.moneySaved(dir, person, amount);
+  };
+  const saveStock = (dir: 'in' | 'out', bags: number, person: string) => {
+    props.onSaveStock({ id: uid(), dir, bags, kg: 0, date: todayStr(), person, note: '' });
+    return B.stockSaved(dir, bags, person, props.stockNow.bags + (dir === 'in' ? bags : -bags));
+  };
+
+  const startFlow = (action: string) => {
+    if (action === 'daily') { setFlow({ kind: 'daily', step: 'category' }); botSay(B.askDailyCat); }
+    else if (action === 'in') { setFlow({ kind: 'money', dir: 'in', step: 'person' }); botSay(B.askPersonIn); }
+    else if (action === 'out') { setFlow({ kind: 'money', dir: 'out', step: 'person' }); botSay(B.askPersonOut); }
+    else if (action === 'stock') { setFlow({ kind: 'stock', step: 'dir' }); botSay(B.askStockDir); }
+    else if (action === 'balance') { setFlow(null); botSay(B.balanceAns); }
+    else if (action === 'stockq') { setFlow(null); botSay(B.stockAns()); }
+    else if (action === 'today') { setFlow(null); botSay(B.todayAns); }
+    else if (action === 'pending') { setFlow(null); botSay(B.pendingAns()); }
+    else if (action === 'guide') { setFlow({ kind: 'guide', step: 0 }); botSay(B.guideSteps[0]); }
+  };
+
+  const handleChip = (chip: BotChip) => {
+    userSay(chip.label);
+    const a = chip.action;
+    if (a.startsWith('cat:')) {
+      const category = a.slice(4) as DailyCategory;
+      setFlow({ kind: 'daily', step: 'amount', category });
+      botSay(B.askAmount);
+    } else if (a === 'stockin' || a === 'stockout') {
+      setFlow({ kind: 'stock', step: 'bags', dir: a === 'stockin' ? 'in' : 'out' });
+      botSay(B.askBags);
+    } else if (a === 'nonote') {
+      finishNote('');
+    } else if (a === 'yes' && flow?.kind === 'confirm') {
+      const msg = flow.save();
+      setFlow(null);
+      botSay(msg);
+    } else if (a === 'no') {
+      setFlow(null);
+      botSay(B.cancelled);
+    } else if (a === 'clarify-in' || a === 'clarify-out' || a === 'clarify-daily') {
+      if (flow?.kind === 'clarify') {
+        const { amount, name } = flow;
+        if (a === 'clarify-daily') {
+          const cat = BOT_DAILY_WORDS.find((w) => w.words.some((x) => name.toLowerCase().includes(x)))?.cat ?? 'other';
+          setFlow({ kind: 'confirm', desc: `${L.categoriesDaily[cat]} — ${fmt(amount)}`, save: () => saveDaily(cat, amount, name) });
+          botSay(`${L.categoriesDaily[cat]} — ${fmt(amount)}. ${B.confirmQ}`);
+        } else {
+          const dir = a === 'clarify-in' ? 'in' : 'out';
+          setFlow({ kind: 'confirm', desc: `${name} — ${fmt(amount)}`, save: () => saveMoney(dir, name, amount, '') });
+          botSay(`${name} — ${fmt(amount)} ${dir === 'in' ? (ta ? 'வந்தது' : 'received') : (ta ? 'கொடுத்தது' : 'sent')}. ${B.confirmQ}`);
+        }
+      }
+    } else if (a === 'guide-next' && flow?.kind === 'guide') {
+      const next = flow.step + 1;
+      if (next < B.guideSteps.length) { setFlow({ kind: 'guide', step: next }); botSay(B.guideSteps[next]); }
+      else { setFlow(null); botSay(B.guideDone); }
+    } else if (a === 'open-add') {
+      setOpen(false);
+      props.goAdd('stock');
+    } else {
+      startFlow(a);
+    }
+  };
+
+  const finishNote = (note: string) => {
+    if (flow?.kind === 'daily' && flow.category && flow.amount) {
+      const msg = saveDaily(flow.category, flow.amount, note);
+      setFlow(null);
+      botSay(msg);
+    } else if (flow?.kind === 'money' && flow.person && flow.amount) {
+      const msg = saveMoney(flow.dir, flow.person, flow.amount, note);
+      setFlow(null);
+      botSay(msg);
+    }
+  };
+
+  const handleText = (raw: string) => {
+    const text = raw.trim();
+    if (!text) return;
+    userSay(text);
+    const low = text.toLowerCase();
+
+    // Inside a flow: answer the current question
+    if (flow?.kind === 'daily') {
+      if (flow.step === 'category') {
+        const cat = BOT_DAILY_WORDS.find((w) => w.words.some((x) => low.includes(x)))?.cat;
+        if (cat) { setFlow({ kind: 'daily', step: 'amount', category: cat }); botSay(B.askAmount); return; }
+      }
+      if (flow.step === 'amount') {
+        const { amount } = parseSpokenAmount(text);
+        if (amount) { setFlow({ ...flow, step: 'note', amount }); botSay(B.askNote); }
+        else botSay(B.amountError);
+        return;
+      }
+      if (flow.step === 'note') { finishNote(/^(வேண்டாம்|no|illa|illai)$/i.test(text) ? '' : text); return; }
+    }
+    if (flow?.kind === 'money') {
+      if (flow.step === 'person') {
+        const { amount, rest } = parseSpokenAmount(text);
+        if (amount && rest) { setFlow({ ...flow, step: 'note', person: rest, amount }); botSay(B.askNote); }
+        else { setFlow({ ...flow, step: 'amount', person: text }); botSay(B.askAmount); }
+        return;
+      }
+      if (flow.step === 'amount') {
+        const { amount } = parseSpokenAmount(text);
+        if (amount) { setFlow({ ...flow, step: 'note', amount }); botSay(B.askNote); }
+        else botSay(B.amountError);
+        return;
+      }
+      if (flow.step === 'note') { finishNote(/^(வேண்டாம்|no|illa|illai)$/i.test(text) ? '' : text); return; }
+    }
+    if (flow?.kind === 'stock') {
+      if (flow.step === 'bags') {
+        const { amount } = parseSpokenAmount(text);
+        if (amount) { setFlow({ ...flow, step: 'person', bags: Math.round(amount) }); botSay(B.askStockPerson); }
+        else botSay(B.amountError);
+        return;
+      }
+      if (flow.step === 'person' && flow.dir && flow.bags) {
+        const msg = saveStock(flow.dir, flow.bags, text);
+        setFlow(null);
+        botSay(msg);
+        return;
+      }
+    }
+    if (flow?.kind === 'confirm') {
+      if (/^(ஆம்|yes|ama|aama|ok|சரி)/i.test(text)) { const msg = flow.save(); setFlow(null); botSay(msg); }
+      else { setFlow(null); botSay(B.cancelled); }
+      return;
+    }
+
+    // Free text understanding
+    if (/(balance|இருப்பு|iruppu|evlo kaasu|evlo kasu)/i.test(low)) { botSay(B.balanceAns); return; }
+    if (/(stock|மூட்டை.*(evlo|எவ்வளவு)|evlo.*moot|இருப்பு.*மூட்டை)/i.test(low)) { botSay(B.stockAns()); return; }
+    if (/(pending|நிலுவை|yaar.*(kudukka|thara)|யார்.*கொடுக்க)/i.test(low)) { botSay(B.pendingAns()); return; }
+    if (/(innaiku|இன்று|today|நிலவரம்|summary)/i.test(low) && !parseSpokenAmount(text).amount) { botSay(B.todayAns); return; }
+    if (/(eppadi|எப்படி|how to|guide|help|உதவி)/i.test(low)) { startFlow('guide'); return; }
+    if (/(daily|தினசரி|selavu.*ser|செலவு.*சேர்)/i.test(low) && !parseSpokenAmount(text).amount) { startFlow('daily'); return; }
+
+    const { amount, rest } = parseSpokenAmount(text);
+    if (amount) {
+      const cleanRest = rest.replace(/(vandhuchu|vandhadhu|vandhu|received|வந்தது|வந்துச்சு|poachu|ponadhu|sent|kuduthen|koduthen|கொடுத்தேன்|அனுப்பினேன்|selavu|செலவு)/gi, '').trim();
+      const isIn = /(vandhuchu|vandhadhu|received|வந்தது|வந்துச்சு)/i.test(low);
+      const isOut = /(poachu|ponadhu|sent|kuduthen|koduthen|கொடுத்தேன்|அனுப்பினேன்)/i.test(low);
+      const dailyCat = BOT_DAILY_WORDS.find((w) => w.words.some((x) => low.includes(x)))?.cat;
+      if (dailyCat && !isIn && !isOut) {
+        setFlow({ kind: 'confirm', desc: `${L.categoriesDaily[dailyCat]} — ${fmt(amount)}`, save: () => saveDaily(dailyCat, amount, cleanRest) });
+        botSay(`${L.categoriesDaily[dailyCat]} — ${fmt(amount)}. ${B.confirmQ}`);
+      } else if ((isIn || isOut) && cleanRest) {
+        const dir = isIn ? 'in' : 'out';
+        setFlow({ kind: 'confirm', desc: `${cleanRest} — ${fmt(amount)}`, save: () => saveMoney(dir, cleanRest, amount, '') });
+        botSay(`${cleanRest} — ${fmt(amount)} ${dir === 'in' ? (ta ? 'வந்தது' : 'received') : (ta ? 'கொடுத்தது' : 'sent')}. ${B.confirmQ}`);
+      } else if (cleanRest) {
+        setFlow({ kind: 'clarify', amount, name: cleanRest });
+        botSay(B.clarifyQ(cleanRest, amount));
+      } else {
+        botSay(B.notUnderstood);
+      }
+      return;
+    }
+    botSay(B.notUnderstood);
+  };
+
+  const chips: BotChip[] = (() => {
+    if (flow?.kind === 'daily' && flow.step === 'category') {
+      return (Object.keys(L.categoriesDaily) as DailyCategory[]).map((c) => ({ label: L.categoriesDaily[c], action: `cat:${c}` }));
+    }
+    if (flow?.kind === 'stock' && flow.step === 'dir') {
+      return [{ label: B.bagsIn, action: 'stockin' }, { label: B.bagsOut, action: 'stockout' }, { label: B.openAdd, action: 'open-add' }];
+    }
+    if ((flow?.kind === 'daily' || flow?.kind === 'money') && flow.step === 'note') {
+      return [{ label: B.noNote, action: 'nonote' }];
+    }
+    if (flow?.kind === 'confirm') {
+      return [{ label: B.yes, action: 'yes' }, { label: B.no, action: 'no' }];
+    }
+    if (flow?.kind === 'clarify') {
+      return [
+        { label: ta ? '⬇️ பணம் வந்தது' : '⬇️ Money received', action: 'clarify-in' },
+        { label: ta ? '⬆️ பணம் போனது' : '⬆️ Money sent', action: 'clarify-out' },
+        { label: ta ? '🧾 தினசரி செலவு' : '🧾 Daily expense', action: 'clarify-daily' },
+        { label: B.no, action: 'no' },
+      ];
+    }
+    if (flow?.kind === 'guide') {
+      return [{ label: flow.step < B.guideSteps.length - 1 ? B.next : (ta ? 'முடிந்தது ✓' : 'Done ✓'), action: 'guide-next' }];
+    }
+    if (flow) return [];
+    return B.chips;
+  })();
+
+  return (
+    <>
+      <button type="button" className="bot-fab" onClick={openBot} aria-label={B.title}>
+        <span className="bot-fab-icon">🤖</span>
+        <span>{B.help}</span>
+      </button>
+      {open && (
+        <div className="bot-overlay" role="dialog" aria-label={B.title}>
+          <div className="bot-panel">
+            <div className="bot-head">
+              <span className="bot-avatar"><SpsLogo /></span>
+              <div className="bot-head-text">
+                <div className="bot-title">{B.title}</div>
+                <div className="bot-subtitle">{ta ? 'பேசி / எழுதி பதிவு செய்யலாம்' : 'Speak or type to add entries'}</div>
+              </div>
+              <label className="bot-speak-toggle">
+                <input type="checkbox" checked={autoSpeak} onChange={(e) => setAutoSpeak(e.target.checked)} />
+                <span>{B.autoSpeakLabel}</span>
+              </label>
+              <button type="button" className="bot-close" onClick={() => { setOpen(false); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }} aria-label={B.close}>✕</button>
+            </div>
+            <div className="bot-msgs" ref={(el) => { scrollRef.current = el; }}>
+              {msgs.map((m) => (
+                <div key={m.id} className={`bot-msg-row ${m.from}`}>
+                  {m.from === 'bot' && <span className="bot-msg-avatar"><SpsLogo /></span>}
+                  <div className={`bot-msg ${m.from}`}>
+                    <span>{m.text}</span>
+                    {m.from === 'bot' && (
+                      <button type="button" className="bot-listen" onClick={() => speak(m.text)} aria-label={L.listen}>🔊</button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {chips.length > 0 && (
+                <div className="bot-chips">
+                  {chips.map((c) => (
+                    <button key={c.action + c.label} type="button" className="bot-chip" onClick={() => handleChip(c)}>{c.label}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="bot-input-row">
+              <MicButton lang={lang} label="🎤" onText={(text) => handleText(text)} onError={(msg) => botSay(msg)} />
+              <input
+                className="bot-input"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { handleText(input); setInput(''); } }}
+                placeholder={B.placeholder}
+                aria-label={B.placeholder}
+              />
+              <button type="button" className="bot-send" onClick={() => { handleText(input); setInput(''); }}>{B.send}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 
 function AddPage(props: {
   lang: Lang;
