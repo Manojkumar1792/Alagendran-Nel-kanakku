@@ -12,7 +12,9 @@ import {
 } from './art';
 
 type Lang = 'ta' | 'en';
-type Page = 'home' | 'add' | 'people' | 'report' | 'house';
+type Page = 'home' | 'add' | 'people' | 'report' | 'house' | 'contacts' | 'documents';
+type ContactType = 'customer' | 'supplier' | 'driver' | 'family' | 'other';
+type DocCategory = 'bill' | 'receipt' | 'agreement' | 'id' | 'other';
 type BillType = 'phone' | 'jio' | 'electricity' | 'water' | 'rent' | 'dth' | 'groceries' | 'medicine' | 'other';
 type EntryType = 'in' | 'out';
 type Mode = 'cash' | 'upi' | 'bank';
@@ -80,6 +82,7 @@ interface HouseBill {
   account: string;
   paid: boolean;
   payments: BillPayment[];
+  contactId?: string;
 }
 
 interface Reminder {
@@ -87,6 +90,25 @@ interface Reminder {
   text: string;
   date: string;
   done: boolean;
+  contactId?: string;
+  sentAt?: string;
+}
+
+interface Contact {
+  id: string;
+  name: string;
+  phone: string;
+  type: ContactType;
+  note: string;
+}
+
+interface DocItem {
+  id: string;
+  title: string;
+  category: DocCategory;
+  date: string;
+  note: string;
+  photo: string;
 }
 
 interface StockEntry {
@@ -132,6 +154,9 @@ interface Store {
   peoplePhones: Record<string, string>;
   rates: Record<string, { rate: number; date: string }>;
   houseBills: HouseBill[];
+  contacts: Contact[];
+  documents: DocItem[];
+  reminderSent: Record<string, string>;
 }
 
 const STORAGE_KEY = 'nel-kanakku-v1';
@@ -370,6 +395,44 @@ const t = {
       advance: 'முன்பணம்',
       other: 'மற்றவை',
     } as Record<InCategory, string>,
+    contactsTitle: '📇 தொடர்புகள்',
+    contactsSubtitle: 'பெயர் + WhatsApp எண் சேமித்தால், கடன் / பில் நினைவூட்டல் ஒரே அழுத்தில் WhatsApp-இல் அனுப்பலாம்',
+    addContact: 'தொடர்பு சேர்',
+    editContact: 'தொடர்பு திருத்து',
+    contactName: 'பெயர்',
+    whatsappNumber: 'WhatsApp எண்',
+    contactType: 'வகை',
+    contactNote: 'குறிப்பு (விருப்பம்)',
+    fillContact: 'பெயரும் WhatsApp எண்ணும் போடவும்',
+    noContacts: 'இன்னும் தொடர்புகள் இல்லை. மேலே பெயரும் எண்ணும் போட்டு சேர்க்கவும்.',
+    importPeople: '👥 ஆட்கள் பட்டியலிலிருந்து சேர்',
+    importHint: 'பெயரை அழுத்தினால் தொடர்பாக சேரும். பிறகு ✏️ அழுத்தி எண் போடவும்.',
+    categoriesContact: { customer: '🛒 வாடிக்கையாளர்', supplier: '🌾 நெல் கொடுப்பவர்', driver: '🚛 டிரைவர்', family: '👨‍👩‍👧 குடும்பம்', other: 'மற்றவர்' } as Record<ContactType, string>,
+    sendReminder: '💬 WhatsApp-இல் நினைவூட்டல் அனுப்பு',
+    chooseContact: 'யாருக்கு அனுப்ப?',
+    addContactFirst: 'முதலில் தொடர்பில் WhatsApp எண் சேர்க்கவும்',
+    waHonestNote: 'குறிப்பு: “அனுப்பு” அழுத்தினால் WhatsApp திறந்து செய்தி தயாராக இருக்கும். அங்கே Send அழுத்தினால் போதும். (Browser தானாக WhatsApp அனுப்ப முடியாது.)',
+    remindersToSend: '📩 அனுப்ப வேண்டிய நினைவூட்டல்கள்',
+    markSent: '✓ அனுப்பியாகிவிட்டது',
+    sentWord: 'அனுப்பியது ✓',
+    noRemindersToSend: 'அனுப்ப வேண்டிய நினைவூட்டல்கள் இல்லை ✓',
+    documentsTitle: '🗂 முக்கிய ஆவணங்கள்',
+    documentsSubtitle: 'முக்கிய பில், ரசீது, ஒப்பந்தம் போட்டோக்களை இந்த App-இலேயே பத்திரமாக வைக்கவும்',
+    addDocument: 'ஆவணம் சேர்',
+    docTitle: 'ஆவணத்தின் பெயர்',
+    docTitlePlaceholder: 'எ.கா. Jio பில் — டிசம்பர்',
+    docCategory: 'வகை',
+    categoriesDoc: { bill: '🧾 பில்', receipt: '🧾 ரசீது', agreement: '📜 ஒப்பந்தம்', id: '🪪 அடையாள அட்டை', other: '📄 மற்றவை' } as Record<DocCategory, string>,
+    noDocuments: 'இன்னும் ஆவணங்கள் இல்லை. மேலே போட்டோ எடுத்து முதல் ஆவணத்தை சேர்க்கவும்.',
+    fillDocument: 'போட்டோவும் பெயரும் போடவும்',
+    storageUsed: 'App சேமிப்பு பயன்பாடு',
+    storageWarn: '⚠️ சேமிப்பு நிரம்ப போகிறது. தேவையில்லாத போட்டோக்களை அழிக்கவும் அல்லது Backup எடுக்கவும்.',
+    download: '⬇ பதிவிறக்கம்',
+    share: '📤 பகிர்',
+    openContacts: '📇 தொடர்புகள் பார்',
+    openDocuments: '🗂 ஆவணங்கள் பார்',
+    reminderFor: 'யாருக்கு நினைவூட்டல்? (விருப்பம்)',
+    nobody: 'யாரும் இல்லை',
     assistantTitle: '🤝 இன்றைய உதவி',
     assistantGreeting: 'வணக்கம்! இன்றைய நிலவரம் இதோ:',
     listen: '🔊 கேளுங்கள்',
@@ -620,6 +683,44 @@ const t = {
       advance: 'Advance',
       other: 'Other',
     } as Record<InCategory, string>,
+    contactsTitle: '📇 Contacts',
+    contactsSubtitle: 'Save name + WhatsApp number, then send kadan / bill reminders on WhatsApp in one tap',
+    addContact: 'Add contact',
+    editContact: 'Edit contact',
+    contactName: 'Name',
+    whatsappNumber: 'WhatsApp number',
+    contactType: 'Type',
+    contactNote: 'Note (optional)',
+    fillContact: 'Please enter name and WhatsApp number',
+    noContacts: 'No contacts yet. Add a name and number above.',
+    importPeople: '👥 Add from People list',
+    importHint: 'Tap a name to add it as a contact. Then tap ✏️ to add the number.',
+    categoriesContact: { customer: '🛒 Customer', supplier: '🌾 Supplier', driver: '🚛 Driver', family: '👨‍👩‍👧 Family', other: 'Other' } as Record<ContactType, string>,
+    sendReminder: '💬 Send reminder on WhatsApp',
+    chooseContact: 'Send to whom?',
+    addContactFirst: 'First add a WhatsApp number in Contacts',
+    waHonestNote: 'Note: tapping Send opens WhatsApp with the message ready. Just tap Send there. (A browser cannot auto-send WhatsApp silently.)',
+    remindersToSend: '📩 Reminders to send',
+    markSent: '✓ Mark sent',
+    sentWord: 'Sent ✓',
+    noRemindersToSend: 'No reminders to send ✓',
+    documentsTitle: '🗂 Important documents',
+    documentsSubtitle: 'Keep important bill, receipt and agreement photos safely inside this app',
+    addDocument: 'Add document',
+    docTitle: 'Document name',
+    docTitlePlaceholder: 'e.g. Jio bill — December',
+    docCategory: 'Category',
+    categoriesDoc: { bill: '🧾 Bill', receipt: '🧾 Receipt', agreement: '📜 Agreement', id: '🪪 ID card', other: '📄 Other' } as Record<DocCategory, string>,
+    noDocuments: 'No documents yet. Take a photo above and add your first document.',
+    fillDocument: 'Please add a photo and a name',
+    storageUsed: 'App storage used',
+    storageWarn: '⚠️ Storage is almost full. Delete unwanted photos or take a backup.',
+    download: '⬇ Download',
+    share: '📤 Share',
+    openContacts: '📇 See contacts',
+    openDocuments: '🗂 See documents',
+    reminderFor: 'Remind whom? (optional)',
+    nobody: 'Nobody',
     assistantTitle: "🤝 Today's Assistant",
     assistantGreeting: "Vanakkam! Here is today's summary:",
     listen: '🔊 Listen',
@@ -770,12 +871,19 @@ function loadStore(): Store {
         peoplePhones: parsed.peoplePhones && typeof parsed.peoplePhones === 'object' ? parsed.peoplePhones : {},
         rates: parsed.rates && typeof parsed.rates === 'object' ? parsed.rates : {},
         houseBills: Array.isArray(parsed.houseBills) ? parsed.houseBills.map((b) => ({ ...b, payments: Array.isArray(b.payments) ? b.payments : [], paid: !!b.paid })) : [],
+        contacts: Array.isArray(parsed.contacts) && parsed.contacts.length > 0
+          ? parsed.contacts
+          : Object.entries(parsed.peoplePhones && typeof parsed.peoplePhones === 'object' ? parsed.peoplePhones : {})
+              .filter(([, phone]) => !!phone)
+              .map(([name, phone]) => ({ id: `contact-${name}`, name, phone: String(phone), type: 'other' as ContactType, note: '' })),
+        documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+        reminderSent: parsed.reminderSent && typeof parsed.reminderSent === 'object' ? parsed.reminderSent : {},
       };
     }
   } catch {
     // corrupted storage -> start fresh
   }
-  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta', reminders: [], peoplePhones: {}, rates: {}, houseBills: [] };
+  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta', reminders: [], peoplePhones: {}, rates: {}, houseBills: [], contacts: [], documents: [], reminderSent: {} };
 }
 
 
@@ -905,6 +1013,96 @@ function cleanPhone(phone: string): string {
   return d;
 }
 
+function waLink(phone: string, message: string): string {
+  return `https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(message)}`;
+}
+
+function kadanMessage(name: string, net: number, lang: Lang): string {
+  if (lang === 'ta') {
+    return `வணக்கம் ${name}, S.P.S நெல் கணக்கிலிருந்து நினைவூட்டல். ${net < 0 ? `நீங்கள் எங்களுக்கு ${fmt(Math.abs(net))} தர வேண்டியுள்ளது.` : net > 0 ? `நாங்கள் உங்களுக்கு ${fmt(Math.abs(net))} தர வேண்டியுள்ளது.` : 'கணக்கு சரியாக உள்ளது.'} தயவுசெய்து உறுதிப்படுத்தவும். நன்றி!`;
+  }
+  return `Vanakkam ${name}, reminder from S.P.S Nel Kanakku. ${net < 0 ? `You have to pay us ${fmt(Math.abs(net))}.` : net > 0 ? `We have to pay you ${fmt(Math.abs(net))}.` : 'Your account is settled.'} Please confirm. Thank you!`;
+}
+
+function billMessage(bill: HouseBill, lang: Lang): string {
+  const name = billDisplayName(bill, lang);
+  if (lang === 'ta') {
+    return `வணக்கம், S.P.S நினைவூட்டல்: ${name} பில் ${fmt(bill.amount)} — ${fmtDate(bill.dueDate, lang)} (${billStatusText(bill, lang)}) கட்ட வேண்டும்.${bill.account ? ` எண்: ${bill.account}.` : ''} தயவுசெய்து கவனிக்கவும். நன்றி!`;
+  }
+  return `Vanakkam, S.P.S reminder: ${name} bill ${fmt(bill.amount)} — pay by ${fmtDate(bill.dueDate, lang)} (${billStatusText(bill, lang)}).${bill.account ? ` Number: ${bill.account}.` : ''} Please take care. Thank you!`;
+}
+
+function customReminderMessage(reminder: Reminder, lang: Lang): string {
+  if (lang === 'ta') {
+    return `வணக்கம், S.P.S நினைவூட்டல்: ${reminder.text} — ${fmtDate(reminder.date, lang)}. தயவுசெய்து கவனிக்கவும். நன்றி!`;
+  }
+  return `Vanakkam, S.P.S reminder: ${reminder.text} — ${fmtDate(reminder.date, lang)}. Please take care. Thank you!`;
+}
+
+function findContact(contacts: Contact[], name?: string, contactId?: string): Contact | undefined {
+  if (contactId) {
+    const byId = contacts.find((c) => c.id === contactId);
+    if (byId) return byId;
+  }
+  if (name) return contacts.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+  return undefined;
+}
+
+/* One-tap WhatsApp reminder: choose contact, tap Send, WhatsApp opens with message ready. */
+function WaReminder(props: {
+  lang: Lang;
+  contacts: Contact[];
+  message: string;
+  defaultName?: string;
+  defaultContactId?: string;
+  onSent?: () => void;
+  onSelectContact?: (contactId: string) => void;
+  openContacts: () => void;
+  compact?: boolean;
+}) {
+  const L = t[props.lang];
+  const withPhone = props.contacts.filter((c) => cleanPhone(c.phone).length >= 10);
+  const preferred = findContact(withPhone, props.defaultName, props.defaultContactId);
+  const [selectedId, setSelectedId] = useState(preferred?.id ?? withPhone[0]?.id ?? '');
+  const selected = withPhone.find((c) => c.id === selectedId) ?? preferred ?? withPhone[0];
+  if (withPhone.length === 0) {
+    return (
+      <div className="wa-reminder">
+        <button type="button" className="person-btn wa-remind" onClick={props.openContacts}>
+          📇 {L.addContactFirst}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className={`wa-reminder${props.compact ? ' compact' : ''}`}>
+      <label className="wa-reminder-label">
+        {L.chooseContact}
+        <select
+          value={selected?.id ?? ''}
+          onChange={(e) => { setSelectedId(e.target.value); props.onSelectContact?.(e.target.value); }}
+          aria-label={L.chooseContact}
+        >
+          {withPhone.map((c) => (
+            <option key={c.id} value={c.id}>{c.name} · {c.phone}</option>
+          ))}
+        </select>
+      </label>
+      {selected && (
+        <a
+          className="person-btn wa-remind wa-send-btn"
+          href={waLink(selected.phone, props.message)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => props.onSent?.()}
+        >
+          {L.sendReminder}
+        </a>
+      )}
+    </div>
+  );
+}
+
 interface ProfitRow { sale: number; paddy: number; transport: number; labour: number; mill: number; profit: number }
 function profitFor(entries: Entry[], inPeriod: (date: string) => boolean): ProfitRow {
   const sum = (type: EntryType, cat: string) =>
@@ -917,7 +1115,7 @@ function profitFor(entries: Entry[], inPeriod: (date: string) => boolean): Profi
   return { sale, paddy, transport, labour, mill, profit: sale - paddy - transport - labour - mill };
 }
 
-async function compressPhoto(file: File): Promise<string> {
+async function compressPhoto(file: File, maxSize = 900): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -926,7 +1124,7 @@ async function compressPhoto(file: File): Promise<string> {
       i.onerror = reject;
       i.src = url;
     });
-    const max = 900;
+    const max = maxSize;
     const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
@@ -960,12 +1158,13 @@ export default function App() {
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [speaking, setSpeaking] = useState(false);
-  const [viewPhoto, setViewPhoto] = useState<string | null>(null);
+  const [viewPhoto, setViewPhoto] = useState<{ src: string; title: string } | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
   const [weather, setWeather] = useState<WeatherInfo | null>(null);
   const [weatherState, setWeatherState] = useState<'idle' | 'loading' | 'denied' | 'error'>('idle');
   const [reminderText, setReminderText] = useState('');
   const [reminderDate, setReminderDate] = useState(addDays(todayStr(), 1));
+  const [reminderContactId, setReminderContactId] = useState('');
   const [rateType, setRateType] = useState('');
   const [rateValue, setRateValue] = useState('');
 
@@ -1152,7 +1351,7 @@ export default function App() {
         </div>
       </div>
       {e.photo && (
-        <button type="button" className="photo-thumb" onClick={() => setViewPhoto(e.photo!)} aria-label={L.viewPhoto}>
+        <button type="button" className="photo-thumb" onClick={() => setViewPhoto({ src: e.photo!, title: L.viewPhoto })} aria-label={L.viewPhoto}>
           <img src={e.photo} alt={L.viewPhoto} />
         </button>
       )}
@@ -1175,7 +1374,7 @@ export default function App() {
         </div>
       </div>
       {e.photo && (
-        <button type="button" className="photo-thumb" onClick={() => setViewPhoto(e.photo!)} aria-label={L.viewPhoto}>
+        <button type="button" className="photo-thumb" onClick={() => setViewPhoto({ src: e.photo!, title: L.viewPhoto })} aria-label={L.viewPhoto}>
           <img src={e.photo} alt={L.viewPhoto} />
         </button>
       )}
@@ -1288,6 +1487,36 @@ export default function App() {
     }));
     setToast(L.saved);
   };
+  const sortedContacts = [...store.contacts].sort((a, b) => a.name.localeCompare(b.name));
+  const sortedDocuments = [...store.documents].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const storageBytes = (() => { try { return (localStorage.getItem(STORAGE_KEY) ?? '').length; } catch { return 0; } })();
+  const saveContact = (contact: Contact) => {
+    setStore((st) => ({
+      ...st,
+      contacts: st.contacts.some((c) => c.id === contact.id)
+        ? st.contacts.map((c) => (c.id === contact.id ? contact : c))
+        : [contact, ...st.contacts],
+      peoplePhones: contact.phone
+        ? { ...st.peoplePhones, [contact.name.trim().toLowerCase()]: contact.phone }
+        : st.peoplePhones,
+    }));
+    setToast(L.saved);
+  };
+  const deleteContact = (id: string) => {
+    if (!window.confirm(L.confirmDelete)) return;
+    setStore((st) => ({ ...st, contacts: st.contacts.filter((c) => c.id !== id) }));
+  };
+  const saveDocument = (doc: DocItem) => {
+    setStore((st) => ({ ...st, documents: [doc, ...st.documents] }));
+    setToast(storageBytes > 3500000 ? L.storageWarn : L.saved);
+  };
+  const deleteDocument = (id: string) => {
+    if (!window.confirm(L.confirmDelete)) return;
+    setStore((st) => ({ ...st, documents: st.documents.filter((d) => d.id !== id) }));
+  };
+  const markReminderSent = (key: string) => {
+    setStore((st) => ({ ...st, reminderSent: { ...st.reminderSent, [key]: today } }));
+  };
   const assistantReminders: string[] = [];
   for (const b of dueBills) {
     assistantReminders.push(`🏠 ${billDisplayName(b, lang)} — ${fmt(b.amount)} · ${billStatusText(b, lang)} (${fmtDate(b.dueDate, lang)})`);
@@ -1305,6 +1534,37 @@ export default function App() {
   ];
   const profitMonth = profitFor(store.entries, (d) => d.startsWith(monthPrefix));
   const dueReminders = store.reminders.filter((r) => !r.done && r.date <= today);
+  const remindersToSend = [
+    ...dueReminders.map((r) => ({
+      key: `reminder:${r.id}:${r.date}`,
+      title: `🔔 ${r.text}`,
+      detail: fmtDate(r.date, lang),
+      message: customReminderMessage(r, lang),
+      contactId: r.contactId,
+      name: undefined as string | undefined,
+    })),
+    ...dueBills.map((b) => ({
+      key: `bill:${b.id}:${b.dueDate}`,
+      title: `🏠 ${billDisplayName(b, lang)} — ${fmt(b.amount)}`,
+      detail: `${billStatusText(b, lang)} · ${fmtDate(b.dueDate, lang)}`,
+      message: billMessage(b, lang),
+      contactId: b.contactId,
+      name: undefined as string | undefined,
+    })),
+    ...people
+      .map((person) => ({ ...person, net: person.received - person.sent }))
+      .filter((person) => person.net < 0)
+      .sort((a, b) => a.net - b.net)
+      .slice(0, 5)
+      .map((person) => ({
+        key: `kadan:${person.name.trim().toLowerCase()}:${person.net}`,
+        title: `👥 ${person.name} — ${fmt(Math.abs(person.net))}`,
+        detail: L.theyOwe,
+        message: kadanMessage(person.name, person.net, lang),
+        contactId: undefined as string | undefined,
+        name: person.name as string | undefined,
+      })),
+  ].filter((item) => !store.reminderSent[item.key]);
   const sortedReminders = [...store.reminders].sort((a, b) =>
     a.done === b.done ? (a.date < b.date ? -1 : 1) : a.done ? 1 : -1);
   const stockValueTotal = stockByType.reduce((sum, r) => {
@@ -1313,9 +1573,9 @@ export default function App() {
     const kgEst = r.kg > 0 ? r.kg : r.bags * 75;
     return sum + kgEst * rate;
   }, 0);
-  const addReminder = (text: string, date: string) => {
+  const addReminder = (text: string, date: string, contactId?: string) => {
     if (!text.trim()) return;
-    setStore((st) => ({ ...st, reminders: [{ id: uid(), text: text.trim(), date, done: false }, ...st.reminders] }));
+    setStore((st) => ({ ...st, reminders: [{ id: uid(), text: text.trim(), date, done: false, contactId: contactId || undefined }, ...st.reminders] }));
     setToast(L.saved);
   };
   const speakSummary = () => {
@@ -1444,6 +1704,54 @@ export default function App() {
               </button>
             </section>
 
+            <section className="tool-card send-card">
+              <h2>{L.remindersToSend}</h2>
+              <p className="hint">{L.waHonestNote}</p>
+              {remindersToSend.length === 0 ? (
+                <p className="hint">{L.noRemindersToSend}</p>
+              ) : (
+                <ul className="send-list">
+                  {remindersToSend.map((item) => (
+                    <li key={item.key} className="send-item">
+                      <div className="send-main">
+                        <strong>{item.title}</strong>
+                        <small>{item.detail}</small>
+                      </div>
+                      <WaReminder
+                        lang={lang}
+                        contacts={sortedContacts}
+                        message={item.message}
+                        defaultName={item.name}
+                        defaultContactId={item.contactId}
+                        openContacts={() => setPage('contacts')}
+                        onSent={() => markReminderSent(item.key)}
+                      />
+                      <button type="button" className="chip" onClick={() => markReminderSent(item.key)}>
+                        {L.markSent}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="grid2 home-link-grid">
+              <div className="tool-card home-link-card">
+                <h2>{L.contactsTitle}</h2>
+                <p className="hint">{sortedContacts.length} · {L.contactsSubtitle}</p>
+                <button type="button" className="big-btn contacts-btn" onClick={() => setPage('contacts')}>
+                  {L.openContacts}
+                </button>
+              </div>
+              <div className="tool-card home-link-card">
+                <h2>{L.documentsTitle}</h2>
+                <p className="hint">{sortedDocuments.length} · {L.documentsSubtitle}</p>
+                <button type="button" className="big-btn documents-btn" onClick={() => setPage('documents')}>
+                  {L.openDocuments}
+                </button>
+              </div>
+            </section>
+
             <section className="tool-card weather-card">
               <h2>{L.weatherTitle}</h2>
               {weather ? (
@@ -1486,6 +1794,18 @@ export default function App() {
                           </small>
                         </span>
                       </label>
+                      {!r.done && (
+                        <WaReminder
+                          lang={lang}
+                          contacts={sortedContacts}
+                          message={customReminderMessage(r, lang)}
+                          defaultContactId={r.contactId}
+                          openContacts={() => setPage('contacts')}
+                          compact
+                          onSent={() => setStore((st) => ({ ...st, reminders: st.reminders.map((x) => x.id === r.id ? { ...x, sentAt: today } : x) }))}
+                        />
+                      )}
+                      {r.sentAt && <span className="sent-badge">{L.sentWord} {fmtDate(r.sentAt, lang)}</span>}
                       <button
                         type="button" className="delete-btn" aria-label={L.delete}
                         onClick={() => setStore((st) => ({ ...st, reminders: st.reminders.filter((x) => x.id !== r.id) }))}
@@ -1496,7 +1816,7 @@ export default function App() {
               )}
               <form
                 className="reminder-form"
-                onSubmit={(ev) => { ev.preventDefault(); addReminder(reminderText, reminderDate); setReminderText(''); }}
+                onSubmit={(ev) => { ev.preventDefault(); addReminder(reminderText, reminderDate, reminderContactId || undefined); setReminderText(''); }}
               >
                 <input
                   value={reminderText}
@@ -1505,6 +1825,12 @@ export default function App() {
                   aria-label={L.reminderText}
                 />
                 <input type="date" value={reminderDate} onChange={(e) => setReminderDate(e.target.value)} aria-label={L.date} />
+                <select value={reminderContactId} onChange={(e) => setReminderContactId(e.target.value)} aria-label={L.reminderFor}>
+                  <option value="">{L.reminderFor}: {L.nobody}</option>
+                  {sortedContacts.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name} · {c.phone}</option>
+                  ))}
+                </select>
                 <button type="submit" className="chip active">{L.addReminder}</button>
               </form>
             </section>
@@ -1732,6 +2058,10 @@ export default function App() {
         {page === 'people' && (
           <>
             <div className="people-head-art"><PeopleIcon /><p className="hint">{L.tapPerson}</p></div>
+            <div className="person-btn-row people-nav-row">
+              <button type="button" className="person-btn wa" onClick={() => setPage('contacts')}>{L.openContacts}</button>
+              <button type="button" className="person-btn call" onClick={() => setPage('documents')}>{L.openDocuments}</button>
+            </div>
             {people.length === 0 ? (
               <div className="empty"><EmptyArt /><p>{L.noPeople}</p></div>
             ) : (
@@ -1762,7 +2092,7 @@ export default function App() {
                         </span>
                       </div>
                       {(() => {
-                        const phone = store.peoplePhones[p.name.trim().toLowerCase()] ?? '';
+                        const phone = findContact(store.contacts, p.name)?.phone ?? store.peoplePhones[p.name.trim().toLowerCase()] ?? '';
                         const reminderMsg = lang === 'ta'
                           ? `வணக்கம் ${p.name}, S.P.S நெல் கணக்கிலிருந்து நினைவூட்டல். ${net < 0 ? `நீங்கள் எங்களுக்கு ${fmt(Math.abs(net))} தர வேண்டியுள்ளது.` : net > 0 ? `நாங்கள் உங்களுக்கு ${fmt(Math.abs(net))} தர வேண்டியுள்ளது.` : 'கணக்கு சரியாக உள்ளது.'} தயவுசெய்து உறுதிப்படுத்தவும். நன்றி!`
                           : `Vanakkam ${p.name}, reminder from S.P.S Nel Kanakku. ${net < 0 ? `You have to pay us ${fmt(Math.abs(net))}.` : net > 0 ? `We have to pay you ${fmt(Math.abs(net))}.` : 'Your account is settled.'} Please confirm. Thank you!`;
@@ -1774,7 +2104,14 @@ export default function App() {
                                 ev.preventDefault();
                                 const fd = new FormData(ev.currentTarget);
                                 const value = String(fd.get('phone') ?? '').trim();
-                                setStore((st) => ({ ...st, peoplePhones: { ...st.peoplePhones, [p.name.trim().toLowerCase()]: value } }));
+                                const existingContact = findContact(store.contacts, p.name);
+                                saveContact({
+                                  id: existingContact?.id ?? uid(),
+                                  name: p.name,
+                                  phone: value,
+                                  type: existingContact?.type ?? 'customer',
+                                  note: existingContact?.note ?? '',
+                                });
                                 setToast(L.saved);
                               }}
                             >
@@ -1791,25 +2128,27 @@ export default function App() {
                               {phone && (
                                 <a className="person-btn wa" href={`https://wa.me/${cleanPhone(phone)}`} target="_blank" rel="noreferrer">{L.whatsappChat}</a>
                               )}
-                              {phone ? (
-                                <a
-                                  className="person-btn wa-remind"
-                                  href={`https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(reminderMsg)}`}
-                                  target="_blank" rel="noreferrer"
-                                >{L.whatsappReminder}</a>
-                              ) : (
-                                <button
-                                  type="button" className="person-btn wa-remind"
-                                  onClick={async () => {
-                                    try { await navigator.clipboard.writeText(reminderMsg); setToast(L.copied); }
-                                    catch { setToast(L.copyFailed); }
-                                  }}
-                                >{L.copyReminder}</button>
-                              )}
+                              <button
+                                type="button" className="person-btn wa-remind"
+                                onClick={async () => {
+                                  try { await navigator.clipboard.writeText(reminderMsg); setToast(L.copied); }
+                                  catch { setToast(L.copyFailed); }
+                                }}
+                              >{L.copyReminder}</button>
                             </div>
                           </div>
                         );
                       })()}
+                      {net !== 0 && (
+                        <WaReminder
+                          lang={lang}
+                          contacts={sortedContacts}
+                          message={kadanMessage(p.name, net, lang)}
+                          defaultName={p.name}
+                          openContacts={() => setPage('contacts')}
+                          onSent={() => markReminderSent(`kadan:${p.name.trim().toLowerCase()}:${net}`)}
+                        />
+                      )}
                       {open && <ul className="entry-list inner">{p.entries.map(entryRow)}</ul>}
                     </li>
                   );
@@ -1830,6 +2169,33 @@ export default function App() {
             onDelete={deleteHouseBill}
             onMarkPaid={markBillPaid}
             onError={setToast}
+            contacts={sortedContacts}
+            openContacts={() => setPage('contacts')}
+            onReminderSent={(bill) => markReminderSent(`bill:${bill.id}:${bill.dueDate}`)}
+            onBillContact={(billId, contactId) => setStore((st) => ({ ...st, houseBills: st.houseBills.map((b) => b.id === billId ? { ...b, contactId } : b) }))}
+          />
+        )}
+
+        {page === 'contacts' && (
+          <ContactsPage
+            lang={lang}
+            contacts={sortedContacts}
+            peopleNames={people.map((person) => person.name)}
+            onSave={saveContact}
+            onDelete={deleteContact}
+            onError={setToast}
+          />
+        )}
+
+        {page === 'documents' && (
+          <DocumentsPage
+            lang={lang}
+            documents={sortedDocuments}
+            storageBytes={storageBytes}
+            onSave={saveDocument}
+            onDelete={deleteDocument}
+            onError={setToast}
+            onView={(doc) => setViewPhoto({ src: doc.photo, title: doc.title })}
           />
         )}
 
@@ -1851,9 +2217,33 @@ export default function App() {
       </main>
 
       {viewPhoto && (
-        <div className="photo-overlay" role="dialog" aria-label={L.viewPhoto} onClick={() => setViewPhoto(null)}>
-          <img src={viewPhoto} alt={L.viewPhoto} />
-          <button type="button" className="photo-close" onClick={() => setViewPhoto(null)}>✕ {L.close}</button>
+        <div className="photo-overlay" role="dialog" aria-label={viewPhoto.title} onClick={() => setViewPhoto(null)}>
+          <img src={viewPhoto.src} alt={viewPhoto.title} />
+          <div className="photo-overlay-actions" onClick={(e) => e.stopPropagation()}>
+            <a
+              className="person-btn call"
+              href={viewPhoto.src}
+              download={`${viewPhoto.title.replace(/[^\w\u0B80-\u0BFF-]+/g, '_') || 'document'}.jpg`}
+            >{L.download}</a>
+            <button
+              type="button" className="person-btn wa"
+              onClick={async () => {
+                try {
+                  const blob = await (await fetch(viewPhoto.src)).blob();
+                  const file = new File([blob], 'document.jpg', { type: blob.type || 'image/jpeg' });
+                  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+                  if (nav.canShare && nav.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: viewPhoto.title });
+                  } else if (navigator.share) {
+                    await navigator.share({ title: viewPhoto.title, text: viewPhoto.title });
+                  } else {
+                    setToast(L.copyFailed);
+                  }
+                } catch { /* user cancelled share */ }
+              }}
+            >{L.share}</button>
+            <button type="button" className="photo-close" onClick={() => setViewPhoto(null)}>✕ {L.close}</button>
+          </div>
         </div>
       )}
 
@@ -1880,6 +2270,8 @@ export default function App() {
         houseBills={sortedBills}
         onAddHouseBill={saveHouseBill}
         openHouse={() => setPage('house')}
+        openContacts={() => setPage('contacts')}
+        openDocuments={() => setPage('documents')}
       />
 
       {toast && (
@@ -1923,6 +2315,10 @@ function HousePage(props: {
   onDelete: (id: string) => void;
   onMarkPaid: (id: string) => void;
   onError: (msg: string) => void;
+  contacts: Contact[];
+  openContacts: () => void;
+  onReminderSent: (bill: HouseBill) => void;
+  onBillContact: (billId: string, contactId: string) => void;
 }) {
   const L = t[props.lang];
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -2101,6 +2497,18 @@ function HousePage(props: {
                       </ul>
                     )}
                   </details>
+                  {!bill.paid && (
+                    <WaReminder
+                      lang={props.lang}
+                      contacts={props.contacts}
+                      message={billMessage(bill, props.lang)}
+                      defaultContactId={bill.contactId}
+                      openContacts={props.openContacts}
+                      compact
+                      onSent={() => props.onReminderSent(bill)}
+                      onSelectContact={(contactId) => props.onBillContact(bill.id, contactId)}
+                    />
+                  )}
                 </div>
                 <div className="house-bill-side">
                   <div className="house-bill-amount">{fmt(bill.amount)}</div>
@@ -2121,6 +2529,269 @@ function HousePage(props: {
               </li>
             );
           })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+
+/* ---------------- Contacts ---------------- */
+const CONTACT_TYPES: ContactType[] = ['customer', 'supplier', 'driver', 'family', 'other'];
+
+function ContactsPage(props: {
+  lang: Lang;
+  contacts: Contact[];
+  peopleNames: string[];
+  onSave: (contact: Contact) => void;
+  onDelete: (id: string) => void;
+  onError: (msg: string) => void;
+}) {
+  const L = t[props.lang];
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [type, setType] = useState<ContactType>('customer');
+  const [note, setNote] = useState('');
+  const [search, setSearch] = useState('');
+
+  const resetForm = () => { setEditingId(null); setName(''); setPhone(''); setNote(''); };
+  const startEdit = (c: Contact) => {
+    setEditingId(c.id); setName(c.name); setPhone(c.phone); setType(c.type); setNote(c.note);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const submit = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!name.trim() || cleanPhone(phone).length < 10) { props.onError(L.fillContact); return; }
+    props.onSave({ id: editingId ?? uid(), name: name.trim(), phone: phone.trim(), type, note: note.trim() });
+    resetForm();
+  };
+  const importable = props.peopleNames.filter(
+    (n) => !props.contacts.some((c) => c.name.trim().toLowerCase() === n.trim().toLowerCase()),
+  );
+  const query = search.trim().toLowerCase();
+  const visible = query
+    ? props.contacts.filter((c) => `${c.name} ${c.phone} ${c.note}`.toLowerCase().includes(query))
+    : props.contacts;
+
+  return (
+    <>
+      <section className="house-head-card">
+        <h2>{L.contactsTitle}</h2>
+        <p>{L.contactsSubtitle}</p>
+        <p className="hint">{L.waHonestNote}</p>
+      </section>
+
+      <form className="form" onSubmit={submit}>
+        <label>
+          {L.contactName}
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L.personName} autoComplete="off" />
+        </label>
+        <label>
+          {L.whatsappNumber}
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="98XXXXXXXX" autoComplete="off" />
+        </label>
+        <div className="field-label">{L.contactType}</div>
+        <div className="chip-row">
+          {CONTACT_TYPES.map((ct) => (
+            <button key={ct} type="button" className={type === ct ? 'chip active' : 'chip'} onClick={() => setType(ct)}>
+              {L.categoriesContact[ct]}
+            </button>
+          ))}
+        </div>
+        <label>
+          {L.contactNote}
+          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+        </label>
+        <button type="submit" className="save-btn house-save">
+          {editingId ? L.editContact : `📇 ${L.addContact}`}
+        </button>
+        {editingId && (
+          <button type="button" className="chip" onClick={resetForm}>{L.cancelEdit}</button>
+        )}
+      </form>
+
+      {importable.length > 0 && (
+        <section className="tool-card">
+          <h2>{L.importPeople}</h2>
+          <p className="hint">{L.importHint}</p>
+          <div className="chip-row">
+            {importable.map((n) => (
+              <button
+                key={n} type="button" className="chip"
+                onClick={() => props.onSave({ id: uid(), name: n, phone: '', type: 'customer', note: '' })}
+              >
+                ➕ {n}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="search-box">
+        <label htmlFor="contact-search">🔍 {L.search}</label>
+        <input id="contact-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={L.searchPlaceholder} autoComplete="off" />
+        {search && <button type="button" className="clear-search" onClick={() => setSearch('')} aria-label="✕">✕</button>}
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="empty"><EmptyArt /><p>{L.noContacts}</p></div>
+      ) : (
+        <ul className="people-list">
+          {visible.map((c) => (
+            <li key={c.id} className="person-card">
+              <div className="person-head-static">
+                <span className="person-name">{c.name}</span>
+                <span className="house-badge">{L.categoriesContact[c.type]}</span>
+              </div>
+              <div className="person-sums">
+                <span>📱 {c.phone || '—'}</span>
+                {c.note && <span>{c.note}</span>}
+              </div>
+              <div className="person-btn-row">
+                {c.phone && <a className="person-btn call" href={`tel:${c.phone.replace(/[^0-9+]/g, '')}`}>{L.call}</a>}
+                {c.phone && (
+                  <a className="person-btn wa" href={`https://wa.me/${cleanPhone(c.phone)}`} target="_blank" rel="noreferrer">
+                    {L.whatsappChat}
+                  </a>
+                )}
+                <button type="button" className="chip" onClick={() => startEdit(c)}>{L.edit}</button>
+                <button type="button" className="delete-btn" aria-label={L.delete} onClick={() => props.onDelete(c.id)}>🗑</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/* ---------------- Document vault ---------------- */
+const DOC_CATEGORIES: DocCategory[] = ['bill', 'receipt', 'agreement', 'id', 'other'];
+
+function DocumentsPage(props: {
+  lang: Lang;
+  documents: DocItem[];
+  storageBytes: number;
+  onSave: (doc: DocItem) => void;
+  onDelete: (id: string) => void;
+  onError: (msg: string) => void;
+  onView: (doc: DocItem) => void;
+}) {
+  const L = t[props.lang];
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<DocCategory>('bill');
+  const [date, setDate] = useState(todayStr());
+  const [note, setNote] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [filter, setFilter] = useState<DocCategory | 'all'>('all');
+  const usedMb = props.storageBytes / 1000000;
+  const nearFull = props.storageBytes > 3500000;
+  const visible = filter === 'all' ? props.documents : props.documents.filter((d) => d.category === filter);
+
+  const submit = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!photo || !title.trim()) { props.onError(L.fillDocument); return; }
+    props.onSave({ id: uid(), title: title.trim(), category, date, note: note.trim(), photo });
+    setTitle(''); setNote(''); setPhoto(''); setDate(todayStr());
+  };
+
+  return (
+    <>
+      <section className="house-head-card">
+        <h2>{L.documentsTitle}</h2>
+        <p>{L.documentsSubtitle}</p>
+        <div className="storage-meter" aria-label={L.storageUsed}>
+          <div className="storage-bar">
+            <div
+              className={`storage-fill${nearFull ? ' warn' : ''}`}
+              style={{ width: `${Math.min(100, (props.storageBytes / 5000000) * 100)}%` }}
+            />
+          </div>
+          <small>{L.storageUsed}: {usedMb.toFixed(2)} MB / ~5 MB</small>
+        </div>
+        {nearFull && <p className="storage-warn">{L.storageWarn}</p>}
+      </section>
+
+      <form className="form" onSubmit={submit}>
+        <div className="field-label">📷 {L.addDocument}</div>
+        <div className="photo-field">
+          {photo ? (
+            <div className="photo-preview">
+              <img src={photo} alt={L.documentsTitle} />
+              <button type="button" className="chip" onClick={() => setPhoto('')}>{L.removePhoto}</button>
+            </div>
+          ) : (
+            <label className="photo-btn">
+              📷 {L.addPhoto}
+              <input
+                type="file" accept="image/*" capture="environment" hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try { setPhoto(await compressPhoto(file, 1000)); }
+                  catch { props.onError(L.copyFailed); }
+                }}
+              />
+            </label>
+          )}
+        </div>
+        <label>
+          {L.docTitle}
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L.docTitlePlaceholder} autoComplete="off" />
+        </label>
+        <div className="field-label">{L.docCategory}</div>
+        <div className="chip-row">
+          {DOC_CATEGORIES.map((dc) => (
+            <button key={dc} type="button" className={category === dc ? 'chip active' : 'chip'} onClick={() => setCategory(dc)}>
+              {L.categoriesDoc[dc]}
+            </button>
+          ))}
+        </div>
+        <label>
+          {L.date}
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <label>
+          {L.note}
+          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+        </label>
+        <button type="submit" className="save-btn house-save">🗂 {L.addDocument}</button>
+      </form>
+
+      <div className="chip-row doc-filter-row">
+        <button type="button" className={filter === 'all' ? 'chip active' : 'chip'} onClick={() => setFilter('all')}>
+          {L.allTime} ({props.documents.length})
+        </button>
+        {DOC_CATEGORIES.map((dc) => (
+          <button key={dc} type="button" className={filter === dc ? 'chip active' : 'chip'} onClick={() => setFilter(dc)}>
+            {L.categoriesDoc[dc]}
+          </button>
+        ))}
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="empty"><EmptyArt /><p>{L.noDocuments}</p></div>
+      ) : (
+        <ul className="doc-grid">
+          {visible.map((doc) => (
+            <li key={doc.id} className="doc-card">
+              <button type="button" className="doc-thumb" onClick={() => props.onView(doc)} aria-label={doc.title}>
+                <img src={doc.photo} alt={doc.title} />
+              </button>
+              <div className="doc-main">
+                <strong>{doc.title}</strong>
+                <small>{L.categoriesDoc[doc.category]} · {fmtDate(doc.date, props.lang)}{doc.note ? ` · ${doc.note}` : ''}</small>
+              </div>
+              <div className="person-btn-row">
+                <button type="button" className="chip" onClick={() => props.onView(doc)}>👁 {L.viewPhoto}</button>
+                <a className="chip doc-download" href={doc.photo} download={`${doc.title.replace(/[^\w\u0B80-\u0BFF-]+/g, '_') || 'document'}.jpg`}>
+                  {L.download}
+                </a>
+                <button type="button" className="delete-btn" aria-label={L.delete} onClick={() => props.onDelete(doc.id)}>🗑</button>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </>
@@ -2239,6 +2910,8 @@ function AssistantBot(props: {
   houseBills: HouseBill[];
   onAddHouseBill: (bill: HouseBill) => void;
   openHouse: () => void;
+  openContacts: () => void;
+  openDocuments: () => void;
 }) {
   const lang = props.lang;
   const L = t[lang];
@@ -2282,6 +2955,8 @@ function AssistantBot(props: {
       { label: ta ? '🧮 விலை கணக்கு' : '🧮 Rate calculator', action: 'calc' },
       { label: ta ? '🏠 வீட்டு பில் எப்போ கட்டணும்?' : '🏠 When to pay house bills?', action: 'house' },
       { label: ta ? '🧾 வீட்டு பில் சேர்' : '🧾 Add house bill', action: 'house-add' },
+      { label: ta ? '📇 தொடர்பு சேர்' : '📇 Add contact', action: 'contacts' },
+      { label: ta ? '🗂 முக்கிய ஆவணங்கள்' : '🗂 Important documents', action: 'documents' },
       { label: ta ? '🌦 வானிலை' : '🌦 Weather', action: 'weather' },
       { label: ta ? '❓ App eppadi use panradhu?' : '❓ How to use this app?', action: 'guide' },
     ] as BotChip[],
@@ -2339,14 +3014,16 @@ function AssistantBot(props: {
       '3️⃣ ஆட்கள் (👥): யார் எவ்வளவு கொடுத்தார், யாருக்கு எவ்வளவு கொடுத்தோம் என்று பெயர் வாரியாக தெரியும்.',
       '4️⃣ அறிக்கை (📊): இன்று / வாரம் / மாதம் அறிக்கை, WhatsApp-க்கு அனுப்பும் அறிக்கை, லாரி பயணங்கள் இங்கே உள்ளன.',
       '5️⃣ வீடு (🏠): முகப்பில் உள்ள வீட்டு பில் அட்டையில் போன் பில், Jio, EB பில் எப்போது கட்ட வேண்டும் என்று பார்க்கலாம், கட்டியதும் ✓ போடலாம்.',
-      '6️⃣ இந்த PA பொத்தான்: நான் உங்கள் PA. என்னிடம் பேசியே செலவு சேர்க்கலாம். எ.கா. 🎤 அழுத்தி “டீ ஐம்பது” என்று சொல்லவும். அவ்வளவுதான்! ✓',
+      '6️⃣ தொடர்புகள் + ஆவணங்கள் (📇🗂): முகப்பில் உள்ள அட்டைகளில் WhatsApp எண்கள் சேமிக்கலாம், கடன்/பில் நினைவூட்டல் WhatsApp-இல் அனுப்பலாம், முக்கிய பில் போட்டோக்களை பத்திரமாக வைக்கலாம்.',
+      '7️⃣ இந்த PA பொத்தான்: நான் உங்கள் PA. என்னிடம் பேசியே செலவு சேர்க்கலாம். எ.கா. 🎤 அழுத்தி “டீ ஐம்பது” என்று சொல்லவும். அவ்வளவுதான்! ✓',
     ] : [
       '1️⃣ Home (🏠): today’s summary, balance and paddy stock are shown here.',
       '2️⃣ Add (➕): money received, money sent, paddy bags and daily expenses — add all four here. Lorry details go in the Bags section.',
       '3️⃣ People (👥): see person-wise who gave how much and who we gave to.',
       '4️⃣ Report (📊): today / week / month report, WhatsApp report and lorry trips are here.',
       '5️⃣ House (🏠): the house bills card on Home shows when to pay phone, Jio and EB bills; tap ✓ after paying.',
-      '6️⃣ This PA button: I am your PA. Just speak to me to add an expense. e.g. tap 🎤 and say “Tea fifty”. That’s all! ✓',
+      '6️⃣ Contacts + Documents (📇🗂): from the Home cards, save WhatsApp numbers, send kadan/bill reminders on WhatsApp, and keep important bill photos safely.',
+      '7️⃣ This PA button: I am your PA. Just speak to me to add an expense. e.g. tap 🎤 and say “Tea fifty”. That’s all! ✓',
     ],
     next: ta ? 'அடுத்து ▶' : 'Next ▶',
     guideDone: ta ? 'முடிந்தது ✓ வேறு என்ன உதவி வேண்டும்?' : 'Done ✓ What else can I help with?',
@@ -2474,6 +3151,8 @@ function AssistantBot(props: {
     else if (action === 'house') { setFlow(null); botSay(B.houseAns()); }
     else if (action === 'house-add') { setFlow({ kind: 'house', step: 'type' }); botSay(B.askBillType); }
     else if (action === 'briefing') { setFlow(null); botSay(B.briefingAns()); props.speakBriefing(); }
+    else if (action === 'contacts') { setFlow(null); botSay(ta ? 'தொடர்புகள் பக்கம் திறந்துவிட்டேன் 📇 பெயரும் WhatsApp எண்ணும் போட்டு சேமிக்கவும். பிறகு கடன்/பில் நினைவூட்டல் ஒரே அழுத்தில் WhatsApp-இல் அனுப்பலாம்.' : 'Opened Contacts 📇 Save name and WhatsApp number. Then kadan/bill reminders can be sent on WhatsApp in one tap.'); setOpen(false); props.openContacts(); }
+    else if (action === 'documents') { setFlow(null); botSay(ta ? 'முக்கிய ஆவணங்கள் பக்கம் திறந்துவிட்டேன் 🗂 பில்/ரசீது போட்டோ எடுத்து பெயர் போட்டு சேமிக்கவும். எப்போது வேண்டுமானாலும் பார்க்கலாம், பதிவிறக்கம் செய்யலாம்.' : 'Opened Important documents 🗂 Take a bill/receipt photo, give it a name and save. View or download it anytime.'); setOpen(false); props.openDocuments(); }
   };
 
   const handleChip = (chip: BotChip) => {
@@ -2659,6 +3338,8 @@ function AssistantBot(props: {
     }
 
     // Free text understanding
+    if (/(contact|தொடர்பு|whatsapp.*(number|எண்)|phone number|போன் எண்)/i.test(low)) { startFlow('contacts'); return; }
+    if (/(document|ஆவணம்|ஆவணங்கள்|vault|bill photo|பில் போட்டோ)/i.test(low)) { startFlow('documents'); return; }
     if (/(bill|பில்|jio|ஜியோ)/i.test(low)) {
       const bt = detectBillType(low);
       const { amount } = parseSpokenAmount(text);
