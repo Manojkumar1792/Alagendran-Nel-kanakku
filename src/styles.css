@@ -970,3 +970,32 @@ button { transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.1
 .calc-head .fold-btn { display: inline-block; }
 .fold.is-closed .fold-inner { visibility: hidden; }
 .fold.is-open .fold-inner { visibility: visible; }
+
+/* Old account + year report */
+.tab.active.old { background: #6d4c1d; }
+.qa-btn.old { background: #f7ecd2; color: #6d4c1d; border-color: #e3d3a8; }
+.qa-btn.old .qa-icon { font-size: 24px; }
+.old-hint { margin: 0; }
+.old-date-row { display: grid; grid-template-columns: minmax(0,0.8fr) minmax(0,1.2fr); gap: 12px; }
+.old-date-row label { min-width: 0; }
+.year-select-label {
+  display: flex; flex-direction: column; gap: 7px;
+  font-size: 15px; font-weight: 800; color: #14532a; margin-bottom: 8px;
+}
+.year-select-label select {
+  font-size: 17px; font-family: inherit; font-weight: 700;
+  padding: 12px 14px; min-height: 52px; width: 100%;
+  border: 1.5px solid #d8cfae; border-radius: 13px; background: #fffdf6; color: #22301f;
+}
+.year-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 6px; }
+.year-table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13.5px; }
+.year-table th, .year-table td {
+  border: 1px solid #eee3c2; padding: 7px 8px; text-align: right; white-space: nowrap;
+}
+.year-table th:first-child, .year-table td:first-child { text-align: left; font-weight: 800; }
+.year-table th { background: #eef5e9; color: #14532a; }
+.year-total-row td { background: #fdf6df; font-weight: 800; }
+.year-card .print-btn { margin-top: 14px; }
+@media (max-width: 430px) {
+  .old-date-row { grid-template-columns: minmax(0,1fr); }
+}

@@ -20,7 +20,9 @@ type EntryType = 'in' | 'out';
 type Mode = 'cash' | 'upi' | 'bank';
 type OutCategory = 'paddy' | 'transport' | 'labour' | 'mill' | 'other';
 type DailyCategory = 'food' | 'tea' | 'travel' | 'petrol' | 'medicine' | 'home' | 'mobile' | 'other';
-type InCategory = 'sale' | 'advance' | 'other';
+type InCategory = 'sale' | 'advance' | 'opening' | 'other';
+type AddTab = 'in' | 'out' | 'stock' | 'daily' | 'old';
+type OldKind = 'in' | 'out' | 'daily' | 'stockIn' | 'stockOut' | 'opening';
 
 interface LorryInfo {
   number: string;
@@ -393,6 +395,7 @@ const t = {
     categoriesIn: {
       sale: 'நெல் விற்பனை',
       advance: 'முன்பணம்',
+      opening: 'ஆரம்ப இருப்பு',
       other: 'மற்றவை',
     } as Record<InCategory, string>,
     contactsTitle: '📇 தொடர்புகள்',
@@ -433,6 +436,24 @@ const t = {
     openDocuments: '🗂 ஆவணங்கள் பார்',
     reminderFor: 'யாருக்கு நினைவூட்டல்? (விருப்பம்)',
     nobody: 'யாரும் இல்லை',
+    oldAccount: '📚 பழைய கணக்கு சேர்',
+    oldAccountHint: 'பழைய வருட கணக்குகளை இங்கே சேர்க்கவும். எந்த வருடமாக இருந்தாலும் அறிக்கையில் வரும்.',
+    oldKind: 'பழைய கணக்கு வகை',
+    openingBalance: 'ஆரம்ப இருப்பு',
+    openingBalanceHint: 'பழைய கணக்கு தொடங்கும்போது கையில் இருந்த பணம். பெயர் போடாவிட்டால் “ஆரம்ப இருப்பு” என்று சேமிக்கும்.',
+    year: 'வருடம்',
+    fillOldDate: 'சரியான பழைய தேதியை போடவும்',
+    yearReport: '📅 வருட அறிக்கை',
+    selectYear: 'வருடத்தை தேர்ந்தெடுக்கவும்',
+    monthWord: 'மாதம்',
+    yearDaily: 'தினசரி செலவு (வருடம்)',
+    stockInYear: 'வந்த மூட்டை (வருடம்)',
+    stockOutYear: 'போன மூட்டை (வருடம்)',
+    stockYearEnd: 'வருட இறுதி இருப்பு',
+    yearEntries: 'இந்த வருட பதிவுகள்',
+    monthBreakdown: 'மாதம் வாரியாக',
+    printYearReport: '🖨 இந்த வருட அறிக்கை Print / PDF',
+    noYearData: 'இந்த வருடத்தில் பதிவுகள் இல்லை',
     assistantTitle: '🤝 இன்றைய உதவி',
     minimize: 'சுருக்கு',
     expand: 'விரி',
@@ -683,6 +704,7 @@ const t = {
     categoriesIn: {
       sale: 'Paddy sale',
       advance: 'Advance',
+      opening: 'Opening balance',
       other: 'Other',
     } as Record<InCategory, string>,
     contactsTitle: '📇 Contacts',
@@ -723,6 +745,24 @@ const t = {
     openDocuments: '🗂 See documents',
     reminderFor: 'Remind whom? (optional)',
     nobody: 'Nobody',
+    oldAccount: '📚 Add old account',
+    oldAccountHint: 'Add accounts from previous years here. Any year will appear in the report.',
+    oldKind: 'Old account type',
+    openingBalance: 'Opening balance',
+    openingBalanceHint: 'Money in hand when the old account started. If no name is entered, it is saved as “Opening balance”.',
+    year: 'Year',
+    fillOldDate: 'Please enter a valid past date',
+    yearReport: '📅 Year-wise report',
+    selectYear: 'Select year',
+    monthWord: 'Month',
+    yearDaily: 'Daily expenses (year)',
+    stockInYear: 'Bags received (year)',
+    stockOutYear: 'Bags sent out (year)',
+    stockYearEnd: 'Stock at year end',
+    yearEntries: 'Entries in this year',
+    monthBreakdown: 'Month-wise breakdown',
+    printYearReport: '🖨 Print / PDF this year report',
+    noYearData: 'No entries in this year',
     assistantTitle: "🤝 Today's Assistant",
     minimize: 'Minimize',
     expand: 'Expand',
@@ -892,18 +932,6 @@ function loadStore(): Store {
 
 
 /* ---------------- Collapsible section (minimize / expand) ---------------- */
-const FOLD_KEY = 'sps-fold-v1';
-
-function loadFoldState(): Record<string, boolean> {
-  try {
-    const raw = localStorage.getItem(FOLD_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 function Fold(props: {
   id: string;
   lang: Lang;
@@ -914,21 +942,10 @@ function Fold(props: {
   children: ReactNode;
 }) {
   const L = t[props.lang];
-  const [open, setOpen] = useState<boolean>(() => {
-    const saved = loadFoldState();
-    return props.id in saved ? !!saved[props.id] : props.defaultOpen ?? true;
-  });
-  const toggle = () => {
-    setOpen((prev) => {
-      const next = !prev;
-      try {
-        const saved = loadFoldState();
-        saved[props.id] = next;
-        localStorage.setItem(FOLD_KEY, JSON.stringify(saved));
-      } catch { /* keep usable in-memory */ }
-      return next;
-    });
-  };
+  // Manoj's rule: every section starts minimized when the page lands.
+  // Open state is intentionally NOT restored from storage on reload.
+  const [open, setOpen] = useState<boolean>(false);
+  const toggle = () => setOpen((prev) => !prev);
   return (
     <section className={`fold ${props.className ?? ''} ${open ? 'is-open' : 'is-closed'}`}>
       <div className="fold-head">
@@ -1219,7 +1236,7 @@ function weatherWord(code: number, lang: Lang): string {
 export default function App() {
   const [store, setStore] = useState<Store>(loadStore);
   const [page, setPage] = useState<Page>('home');
-  const [addTab, setAddTab] = useState<'in' | 'out' | 'stock' | 'daily'>('in');
+  const [addTab, setAddTab] = useState<AddTab>('in');
   const [search, setSearch] = useState('');
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [toast, setToast] = useState('');
@@ -1705,7 +1722,7 @@ export default function App() {
       <main className="main">
         {page === 'home' && (
           <>
-            <Fold id="home-assistant" lang={lang} className="assistant-card" title={L.assistantTitle} summary={assistantLines[0]}>
+            <Fold id="home-assistant" lang={lang} className="assistant-card" title={L.assistantTitle} summary={`${L.balance}: ${fmt(balance)} · ${L.todayIn}: ${fmt(sums.todayIn)} · ${L.todayOut}: ${fmt(sums.todayOut)} · ${L.currentStock}: ${stockNow.bags} ${L.bags}`}>
               <p className="assistant-greeting">{L.assistantGreeting}</p>
               <ul className="assistant-lines">
                 {assistantLines.map((line) => (
@@ -1882,7 +1899,7 @@ export default function App() {
                   placeholder={L.reminderPlaceholder}
                   aria-label={L.reminderText}
                 />
-                <input type="date" value={reminderDate} onChange={(e) => setReminderDate(e.target.value)} aria-label={L.date} />
+                <input type="date" min="1900-01-01" value={reminderDate} onChange={(e) => setReminderDate(e.target.value)} aria-label={L.date} />
                 <select value={reminderContactId} onChange={(e) => setReminderContactId(e.target.value)} aria-label={L.reminderFor}>
                   <option value="">{L.reminderFor}: {L.nobody}</option>
                   {sortedContacts.map((c) => (
@@ -1953,7 +1970,7 @@ export default function App() {
               )}
             </Fold>
 
-            <Fold id="home-quick" lang={lang} className="plain-card" title={L.add}>
+            <Fold id="home-quick" lang={lang} className="plain-card" title={L.add} summary={`${L.moneyIn} · ${L.moneyOut} · ${L.dailyExpense} · ${L.oldAccount}`}>
             <section className="quick-actions" aria-label={L.add}>
               <button type="button" className="qa-btn in" onClick={() => { setAddTab('in'); setPage('add'); }}>
                 <span className="qa-icon"><QaIcon kind="in" /></span><span>{L.moneyIn}</span>
@@ -1966,6 +1983,9 @@ export default function App() {
               </button>
               <button type="button" className="qa-btn voice" onClick={() => { setAddTab('in'); setPage('add'); }}>
                 <span className="qa-icon"><QaIcon kind="voice" /></span><span>{L.quickVoice}</span>
+              </button>
+              <button type="button" className="qa-btn old" onClick={() => { setAddTab('old'); setPage('add'); }}>
+                <span className="qa-icon">📚</span><span>{L.oldAccount}</span>
               </button>
             </section>
             </Fold>
@@ -2026,7 +2046,7 @@ export default function App() {
             </div>
 
             {searchQuery ? (
-              <Fold id="home-search-results" lang={lang} className="plain-card" title={L.searchResults}>
+              <Fold id="home-search-results" lang={lang} className="plain-card" title={L.searchResults} summary={String(searchEntries.length + searchDaily.length + searchStock.length)}>
                 {searchEntries.length + searchDaily.length + searchStock.length === 0 ? (
                   <div className="empty"><EmptyArt /><p>{L.noSearch}</p></div>
                 ) : (
@@ -2451,7 +2471,7 @@ function HousePage(props: {
         </div>
       </section>
 
-      <Fold id="house-add-form" lang={props.lang} className="plain-card" title={editingId ? L.editBill : `🏠 ${L.addBill}`}>
+      <Fold id="house-add-form" lang={props.lang} className="plain-card" title={editingId ? L.editBill : `🏠 ${L.addBill}`} summary={L.houseSubtitle}>
       <form className="form house-form" onSubmit={submit}>
         <div className="field-label">{L.billType}</div>
         <div className="chip-row">
@@ -2486,7 +2506,7 @@ function HousePage(props: {
         </label>
         <label>
           {L.dueDate}
-          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <input type="date" min="1900-01-01" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </label>
         <div className="field-label">{L.repeatMonthly}</div>
         <div className="chip-row two">
@@ -2808,7 +2828,7 @@ function DocumentsPage(props: {
         </div>
         <label>
           {L.date}
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" min="1900-01-01" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label>
           {L.note}
@@ -2958,7 +2978,7 @@ function AssistantBot(props: {
   onSaveEntry: (e: Entry) => void;
   onSaveDaily: (d: DailyExpense) => void;
   onSaveStock: (s: StockEntry) => void;
-  goAdd: (tab: 'in' | 'out' | 'stock' | 'daily') => void;
+  goAdd: (tab: AddTab) => void;
   profitMonth: number;
   weather: WeatherInfo | null;
   dueReminders: Reminder[];
@@ -3585,8 +3605,8 @@ function AssistantBot(props: {
 
 function AddPage(props: {
   lang: Lang;
-  tab: 'in' | 'out' | 'stock' | 'daily';
-  setTab: (tab: 'in' | 'out' | 'stock' | 'daily') => void;
+  tab: AddTab;
+  setTab: (tab: AddTab) => void;
   peopleNames: string[];
   onSaveEntry: (e: Entry) => void;
   onSaveDaily: (d: DailyExpense) => void;
@@ -3613,6 +3633,7 @@ function AddPage(props: {
   const [toPlace, setToPlace] = useState('');
   const [lorryCharge, setLorryCharge] = useState('');
   const [dailyCategory, setDailyCategory] = useState<DailyCategory>('food');
+  const [oldKind, setOldKind] = useState<OldKind>('in');
   const [photo, setPhoto] = useState<string>('');
 
   const chosenPaddyType = customType.trim() || paddyType || undefined;
@@ -3780,6 +3801,55 @@ function AddPage(props: {
     });
   };
 
+  const oldYear = /^\d{4}-/.test(date) ? Number(date.slice(0, 4)) : new Date().getFullYear();
+  const setOldYear = (value: string) => {
+    const y = Number(value.replace(/[^0-9]/g, '').slice(0, 4));
+    if (!y || y < 1900 || y > new Date().getFullYear()) return;
+    const parts = /^\d{4}-(\d{2})-(\d{2})$/.test(date) ? date.split('-') : [String(y), '01', '01'];
+    const month = Math.min(12, Math.max(1, Number(parts[1]) || 1));
+    const lastDay = new Date(y, month, 0).getDate();
+    const day = Math.min(lastDay, Math.max(1, Number(parts[2]) || 1));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    setDate(`${y}-${pad(month)}-${pad(day)}`);
+  };
+  const saveOld = () => {
+    const parsed = new Date(date + 'T00:00:00');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || date > todayStr() || oldYear < 1900) {
+      props.onError(L.fillOldDate);
+      return;
+    }
+    if (oldKind === 'stockIn' || oldKind === 'stockOut') {
+      const b = Number(bags);
+      if (!b || b <= 0) { props.onError(L.fillStock); return; }
+      props.onSaveStock({
+        id: uid(), dir: oldKind === 'stockIn' ? 'in' : 'out', bags: b,
+        kg: Number(kg) || 0, date, person: person.trim(), note: note.trim(),
+        paddyType: chosenPaddyType, lorry: buildLorry(),
+      });
+      return;
+    }
+    const amt = Number(amount);
+    if (!amt || amt <= 0) { props.onError(L.fillAmount); return; }
+    if (oldKind === 'daily') {
+      props.onSaveDaily({ id: uid(), category: dailyCategory, amount: amt, date, note: note.trim(), photo: photo || undefined });
+      return;
+    }
+    if (oldKind !== 'opening' && !person.trim()) { props.onError(L.fillNameAmount); return; }
+    props.onSaveEntry({
+      id: uid(),
+      type: oldKind === 'out' ? 'out' : 'in',
+      person: person.trim() || L.openingBalance,
+      amount: amt,
+      date,
+      category: oldKind === 'opening' ? 'opening' : oldKind === 'in' ? inCategory : outCategory,
+      note: note.trim() || (oldKind === 'opening' ? L.openingBalance : ''),
+      mode,
+      paddyType: (oldKind === 'in' && inCategory === 'sale') || (oldKind === 'out' && outCategory === 'paddy') ? chosenPaddyType : undefined,
+      lorry: oldKind === 'out' && outCategory === 'transport' ? buildLorry() : undefined,
+      photo: photo || undefined,
+    });
+  };
+
   return (
     <>
       <div className="add-tabs" role="tablist">
@@ -3795,13 +3865,17 @@ function AddPage(props: {
         <button type="button" className={props.tab === 'daily' ? 'tab active daily' : 'tab daily'} onClick={() => props.setTab('daily')}>
           🧾 {L.dailyExpense}
         </button>
+        <button type="button" className={props.tab === 'old' ? 'tab active old' : 'tab old'} onClick={() => props.setTab('old')}>
+          {L.oldAccount}
+        </button>
       </div>
 
       <form
         className="form"
         onSubmit={(ev) => {
           ev.preventDefault();
-          if (props.tab === 'stock') saveStock();
+          if (props.tab === 'old') saveOld();
+          else if (props.tab === 'stock') saveStock();
           else if (props.tab === 'daily') saveDaily();
           else saveMoney();
         }}
@@ -3811,13 +3885,103 @@ function AddPage(props: {
             lang={props.lang}
             label={L.voiceAdd}
             big
-            onText={props.tab === 'daily' ? voiceToDaily : props.tab === 'stock' ? voiceToStock : voiceToMoney}
+            onText={props.tab === 'daily' || (props.tab === 'old' && oldKind === 'daily') ? voiceToDaily : props.tab === 'stock' || (props.tab === 'old' && (oldKind === 'stockIn' || oldKind === 'stockOut')) ? voiceToStock : voiceToMoney}
             onError={props.onError}
           />
           <div className="voice-hint">{L.voiceHint}</div>
         </div>
 
-        {props.tab === 'daily' ? (
+        {props.tab === 'old' ? (
+          <>
+            <p className="hint old-hint">{L.oldAccountHint}</p>
+            <div className="field-label">{L.oldKind}</div>
+            <div className="chip-row">
+              {([
+                ['in', `⬇ ${L.moneyIn}`],
+                ['out', `⬆ ${L.moneyOut}`],
+                ['daily', `🧾 ${L.dailyExpense}`],
+                ['stockIn', `🌾 ${L.bagsIn}`],
+                ['stockOut', `🌾 ${L.bagsOut}`],
+                ['opening', `💰 ${L.openingBalance}`],
+              ] as [OldKind, string][]).map(([kind, label]) => (
+                <button key={kind} type="button" className={oldKind === kind ? 'chip active' : 'chip'} onClick={() => setOldKind(kind)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="old-date-row">
+              <label>
+                {L.year}
+                <input
+                  value={oldYear}
+                  onChange={(e) => setOldYear(e.target.value)}
+                  inputMode="numeric"
+                  placeholder="2020"
+                  aria-label={L.year}
+                />
+              </label>
+              <label>
+                {L.date}
+                <input type="date" min="1900-01-01" max={todayStr()} value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+            </div>
+            {oldKind === 'opening' && <p className="hint">{L.openingBalanceHint}</p>}
+            {oldKind === 'daily' ? (
+              <>
+                <div className="field-label">{L.category}</div>
+                <div className="chip-row">
+                  {(Object.keys(L.categoriesDaily) as DailyCategory[]).map((c) => (
+                    <button key={c} type="button" className={dailyCategory === c ? 'chip active' : 'chip'} onClick={() => setDailyCategory(c)}>
+                      {L.categoriesDaily[c]}
+                    </button>
+                  ))}
+                </div>
+                <label>{L.amount}<input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /></label>
+              </>
+            ) : oldKind === 'stockIn' || oldKind === 'stockOut' ? (
+              <>
+                <label>{L.bagsCount}<input value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /></label>
+                <label>{L.kgCount}<input value={kg} onChange={(e) => setKg(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /></label>
+                {paddyTypeField}
+                <label>{L.stockPerson}<input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={L.personName} list="people-names" autoComplete="off" /></label>
+                {lorryFields}
+              </>
+            ) : (
+              <>
+                <label>
+                  {oldKind === 'out' ? L.toWhom : oldKind === 'opening' ? `${L.personName} (${L.note})` : L.fromWhom}
+                  <input value={person} onChange={(e) => setPerson(e.target.value)} placeholder={oldKind === 'opening' ? L.openingBalance : L.personName} list="people-names" autoComplete="off" />
+                  <datalist id="people-names">{props.peopleNames.map((n) => (<option key={n} value={n} />))}</datalist>
+                </label>
+                <label>{L.amount}<input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="0" /></label>
+                {oldKind !== 'opening' && (
+                  <>
+                    <div className="field-label">{L.category}</div>
+                    <div className="chip-row">
+                      {oldKind === 'in'
+                        ? (Object.keys(L.categoriesIn) as InCategory[]).filter((c) => c !== 'opening').map((c) => (
+                            <button key={c} type="button" className={inCategory === c ? 'chip active' : 'chip'} onClick={() => setInCategory(c)}>{L.categoriesIn[c]}</button>
+                          ))
+                        : (Object.keys(L.categoriesOut) as OutCategory[]).map((c) => (
+                            <button key={c} type="button" className={outCategory === c ? 'chip active' : 'chip'} onClick={() => setOutCategory(c)}>{L.categoriesOut[c]}</button>
+                          ))}
+                    </div>
+                    {((oldKind === 'in' && inCategory === 'sale') || (oldKind === 'out' && outCategory === 'paddy')) && paddyTypeField}
+                    {oldKind === 'out' && outCategory === 'transport' && lorryFields}
+                  </>
+                )}
+                <div className="field-label">{L.paymentMode}</div>
+                <div className="chip-row">
+                  {(['cash', 'upi', 'bank'] as Mode[]).map((m) => (
+                    <button key={m} type="button" className={mode === m ? 'chip active' : 'chip'} onClick={() => setMode(m)}>
+                      {m === 'cash' ? L.cash : m === 'upi' ? L.upi : L.bank}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        ) : props.tab === 'daily' ? (
           <>
             <div className="field-label">{L.category}</div>
             <div className="chip-row">
@@ -3873,7 +4037,7 @@ function AddPage(props: {
             <div className="field-label">{L.category}</div>
             <div className="chip-row">
               {props.tab === 'in'
-                ? (Object.keys(L.categoriesIn) as InCategory[]).map((c) => (
+                ? (Object.keys(L.categoriesIn) as InCategory[]).filter((c) => c !== 'opening').map((c) => (
                     <button
                       key={c}
                       type="button"
@@ -3947,10 +4111,12 @@ function AddPage(props: {
           </>
         )}
 
-        <label>
-          {L.date}
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
+        {props.tab !== 'old' && (
+          <label>
+            {L.date}
+            <input type="date" min="1900-01-01" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        )}
 
         <label>
           {L.note}
@@ -3958,7 +4124,7 @@ function AddPage(props: {
         </label>
         <MicButton lang={props.lang} label={L.voiceNote} onText={voiceToNote} onError={props.onError} />
 
-        {props.tab !== 'stock' && (
+        {props.tab !== 'stock' && !(props.tab === 'old' && (oldKind === 'stockIn' || oldKind === 'stockOut')) && (
           <div className="photo-field">
             <div className="field-label">{L.billPhoto}</div>
             {photo ? (
@@ -4011,12 +4177,63 @@ function ReportPage(props: {
   const L = t[props.lang];
   const { sums, balance, stockNow } = props;
   const [filter, setFilter] = useState<'today' | 'week' | 'month'>('month');
+  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  const [printMode, setPrintMode] = useState<'month' | 'year'>('month');
   const today = todayStr();
   const rangeStart = filter === 'today' ? today : filter === 'week' ? addDays(today, -6) : `${props.monthPrefix}-01`;
   const inRange = (date: string) => date >= rangeStart && date <= today;
   const filteredIn = props.entries.filter((e) => e.type === 'in' && inRange(e.date)).reduce((a, e) => a + e.amount, 0);
   const filteredOut = props.entries.filter((e) => e.type === 'out' && inRange(e.date)).reduce((a, e) => a + e.amount, 0);
   const filteredDaily = props.dailyExpenses.filter((e) => inRange(e.date)).reduce((a, e) => a + e.amount, 0);
+
+  /* Year-wise report: every year present in any data, however old */
+  const reportYears = useMemo(() => {
+    const years = new Set<number>([new Date().getFullYear()]);
+    const add = (date: string) => { if (/^\d{4}-/.test(date)) years.add(Number(date.slice(0, 4))); };
+    props.entries.forEach((e) => add(e.date));
+    props.dailyExpenses.forEach((e) => add(e.date));
+    props.store.stock.forEach((e) => add(e.date));
+    return [...years].sort((a, b) => b - a);
+  }, [props.entries, props.dailyExpenses, props.store.stock]);
+  const year = reportYears.includes(selectedYear) ? selectedYear : reportYears[0];
+  const inYear = (date: string) => date.startsWith(`${year}-`);
+  const yearEntries = props.entries.filter((e) => inYear(e.date));
+  const yearDailyList = props.dailyExpenses.filter((e) => inYear(e.date));
+  const yearStockList = props.store.stock.filter((e) => inYear(e.date));
+  const yearIn = yearEntries.filter((e) => e.type === 'in').reduce((a, e) => a + e.amount, 0);
+  const yearOut = yearEntries.filter((e) => e.type === 'out').reduce((a, e) => a + e.amount, 0);
+  const yearDaily = yearDailyList.reduce((a, e) => a + e.amount, 0);
+  const yearProfit = profitFor(props.entries, inYear);
+  const yearStockInBags = yearStockList.filter((e) => e.dir === 'in').reduce((a, e) => a + e.bags, 0);
+  const yearStockOutBags = yearStockList.filter((e) => e.dir === 'out').reduce((a, e) => a + e.bags, 0);
+  const yearStockInKg = yearStockList.filter((e) => e.dir === 'in').reduce((a, e) => a + e.kg, 0);
+  const yearStockOutKg = yearStockList.filter((e) => e.dir === 'out').reduce((a, e) => a + e.kg, 0);
+  const stockYearEnd = props.store.stock
+    .filter((e) => e.date <= `${year}-12-31`)
+    .reduce((acc, e) => {
+      const sign = e.dir === 'in' ? 1 : -1;
+      return { bags: acc.bags + sign * e.bags, kg: acc.kg + sign * e.kg };
+    }, { bags: 0, kg: 0 });
+  const yearMonths = Array.from({ length: 12 }, (_, m) => {
+    const prefix = `${year}-${String(m + 1).padStart(2, '0')}`;
+    const inMonth = (date: string) => date.startsWith(prefix);
+    const mIn = props.entries.filter((e) => e.type === 'in' && inMonth(e.date)).reduce((a, e) => a + e.amount, 0);
+    const mOut = props.entries.filter((e) => e.type === 'out' && inMonth(e.date)).reduce((a, e) => a + e.amount, 0);
+    const mDaily = props.dailyExpenses.filter((e) => inMonth(e.date)).reduce((a, e) => a + e.amount, 0);
+    const mProfit = profitFor(props.entries, inMonth).profit;
+    const mStockIn = props.store.stock.filter((e) => e.dir === 'in' && inMonth(e.date)).reduce((a, e) => a + e.bags, 0);
+    const mStockOut = props.store.stock.filter((e) => e.dir === 'out' && inMonth(e.date)).reduce((a, e) => a + e.bags, 0);
+    return {
+      prefix,
+      label: new Date(year, m, 1).toLocaleDateString(props.lang === 'ta' ? 'ta-IN' : 'en-IN', { month: 'short' }),
+      inAmt: mIn, outAmt: mOut, net: mIn - mOut, daily: mDaily, profit: mProfit,
+      stockIn: mStockIn, stockOut: mStockOut,
+    };
+  });
+  const printReport = (mode: 'month' | 'year') => {
+    setPrintMode(mode);
+    window.setTimeout(() => window.print(), 60);
+  };
 
   const dailyByCategory = useMemo(() => {
     const map = new Map<DailyCategory, number>();
@@ -4144,7 +4361,73 @@ function ReportPage(props: {
         <div className="report-row daily"><span>{L.dailyExpense}</span><strong>{fmt(filteredDaily)}</strong></div>
       </Fold>
 
-      <Fold id="report-last7" lang={props.lang} className="report-card" defaultOpen={false} title={`🧾 ${L.last7Days}`}>
+
+      <Fold id="report-year" lang={props.lang} className="report-card year-card" defaultOpen={false} title={L.yearReport} summary={`${year} · ⬇ ${fmt(yearIn)} · ⬆ ${fmt(yearOut)} · ${yearProfit.profit >= 0 ? L.profit : L.loss}: ${fmt(Math.abs(yearProfit.profit))}`}>
+        <label className="year-select-label">
+          {L.selectYear}
+          <select value={year} onChange={(e) => setSelectedYear(Number(e.target.value))} aria-label={L.selectYear}>
+            {reportYears.map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+        </label>
+        {yearEntries.length + yearDailyList.length + yearStockList.length === 0 ? (
+          <p className="hint">{L.noYearData}</p>
+        ) : (
+          <>
+            <div className="report-row in"><span>⬇ {L.inWord}</span><strong>{fmt(yearIn)}</strong></div>
+            <div className="report-row out"><span>⬆ {L.outWord}</span><strong>{fmt(yearOut)}</strong></div>
+            <div className="report-row net"><span>{L.netPending}</span><strong>{fmt(yearIn - yearOut)}</strong></div>
+            <div className={`report-row net profit-result ${yearProfit.profit >= 0 ? 'gain' : 'loss'}`}>
+              <span>{yearProfit.profit >= 0 ? `✅ ${L.profit}` : `🔴 ${L.loss}`}</span>
+              <strong>{fmt(Math.abs(yearProfit.profit))}</strong>
+            </div>
+            <div className="report-row daily"><span>🧾 {L.yearDaily}</span><strong>{fmt(yearDaily)}</strong></div>
+            <div className="report-row in"><span>🌾 {L.stockInYear}</span><strong>{yearStockInBags} {L.bags}{yearStockInKg ? ` · ${yearStockInKg} ${L.kg}` : ''}</strong></div>
+            <div className="report-row out"><span>🌾 {L.stockOutYear}</span><strong>{yearStockOutBags} {L.bags}{yearStockOutKg ? ` · ${yearStockOutKg} ${L.kg}` : ''}</strong></div>
+            <div className="report-row net"><span>{L.stockYearEnd}</span><strong>{stockYearEnd.bags} {L.bags}{stockYearEnd.kg ? ` · ${stockYearEnd.kg} ${L.kg}` : ''}</strong></div>
+            <h2 className="report-subtitle">{L.monthBreakdown} — {year}</h2>
+            <div className="year-table-wrap">
+              <table className="year-table">
+                <thead>
+                  <tr>
+                    <th>{L.monthWord}</th><th>⬇ {L.inWord}</th><th>⬆ {L.outWord}</th>
+                    <th>{L.netPending}</th><th>🧾 {L.dailyExpense}</th>
+                    <th>{L.profit} / {L.loss}</th><th>🌾 {L.bags}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {yearMonths.map((m) => (
+                    <tr key={m.prefix}>
+                      <td>{m.label}</td>
+                      <td>{fmt(m.inAmt)}</td>
+                      <td>{fmt(m.outAmt)}</td>
+                      <td>{fmt(m.net)}</td>
+                      <td>{fmt(m.daily)}</td>
+                      <td>{m.profit >= 0 ? '' : '− '}{fmt(Math.abs(m.profit))}</td>
+                      <td>+{m.stockIn} / −{m.stockOut}</td>
+                    </tr>
+                  ))}
+                  <tr className="year-total-row">
+                    <td>{year}</td>
+                    <td>{fmt(yearIn)}</td>
+                    <td>{fmt(yearOut)}</td>
+                    <td>{fmt(yearIn - yearOut)}</td>
+                    <td>{fmt(yearDaily)}</td>
+                    <td>{yearProfit.profit >= 0 ? '' : '− '}{fmt(Math.abs(yearProfit.profit))}</td>
+                    <td>+{yearStockInBags} / −{yearStockOutBags}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+        <button type="button" className="big-btn print-btn" onClick={() => printReport('year')}>
+          {L.printYearReport}
+        </button>
+      </Fold>
+
+      <Fold id="report-last7" lang={props.lang} className="report-card" defaultOpen={false} title={`🧾 ${L.last7Days}`} summary={fmt(last7.reduce((a, d) => a + d.total, 0))}>
         <div className="bar-chart" role="img" aria-label={L.last7Days}>
           {last7.map((d, i) => (
             <div key={d.date} className="bar-col">
@@ -4160,7 +4443,7 @@ function ReportPage(props: {
       </Fold>
 
       {dailyByCategory.length > 0 && (
-        <Fold id="report-daily-cat" lang={props.lang} className="report-card" defaultOpen={false} title={`🧾 ${L.dailyByCategory}`}>
+        <Fold id="report-daily-cat" lang={props.lang} className="report-card" defaultOpen={false} title={`🧾 ${L.dailyByCategory}`} summary={fmt(sums.monthDaily)}>
           {dailyByCategory.map(([c, amt], i) => (
             <div key={c} className="cat-bar-row">
               <div className="cat-bar-head">
@@ -4261,7 +4544,7 @@ function ReportPage(props: {
       </Fold>
 
       {byCategory.length > 0 && (
-        <Fold id="report-expense-cat" lang={props.lang} className="report-card" defaultOpen={false} title={L.expenseByCategory}>
+        <Fold id="report-expense-cat" lang={props.lang} className="report-card" defaultOpen={false} title={L.expenseByCategory} summary={fmt(byCategory.reduce((a, [, amt]) => a + amt, 0))}>
           {byCategory.map(([c, amt]) => (
             <div key={c} className="report-row out">
               <span>{L.categoriesOut[c]}</span>
@@ -4271,7 +4554,7 @@ function ReportPage(props: {
         </Fold>
       )}
 
-      <button type="button" className="big-btn print-btn" onClick={() => window.print()}>
+      <button type="button" className="big-btn print-btn" onClick={() => printReport('month')}>
         {L.printReport}
       </button>
       <button type="button" className="big-btn whatsapp" onClick={copyReport}>
@@ -4285,16 +4568,16 @@ function ReportPage(props: {
         <h1>S.P.S — {L.subtitle}</h1>
         <p>{L.headerLeadership}</p>
         <p>{L.founderRole}: {L.founderName} · {L.mdRole}: {L.mdName}</p>
-        <h2>{L.monthlySummary} — {fmtDate(`${props.monthPrefix}-01`, props.lang)}</h2>
+        <h2>{printMode === 'year' ? `${L.yearReport} — ${year}` : `${L.monthlySummary} — ${fmtDate(`${props.monthPrefix}-01`, props.lang)}`}</h2>
         <table>
           <tbody>
-            <tr><td>{L.inWord}</td><td>{fmt(sums.monthIn)}</td></tr>
-            <tr><td>{L.outWord}</td><td>{fmt(sums.monthOut)}</td></tr>
+            <tr><td>{L.inWord}</td><td>{fmt(printMode === 'year' ? yearIn : sums.monthIn)}</td></tr>
+            <tr><td>{L.outWord}</td><td>{fmt(printMode === 'year' ? yearOut : sums.monthOut)}</td></tr>
             <tr><td>{L.balance}</td><td>{fmt(balance)}</td></tr>
-            <tr><td>{L.monthDaily}</td><td>{fmt(sums.monthDaily)}</td></tr>
-            <tr><td>{L.currentStock}</td><td>{stockNow.bags} {L.bags}{stockNow.kg ? ` (${stockNow.kg} ${L.kg})` : ''}</td></tr>
+            <tr><td>{printMode === 'year' ? L.yearDaily : L.monthDaily}</td><td>{fmt(printMode === 'year' ? yearDaily : sums.monthDaily)}</td></tr>
+            <tr><td>{printMode === 'year' ? L.stockYearEnd : L.currentStock}</td><td>{printMode === 'year' ? `${stockYearEnd.bags} ${L.bags}${stockYearEnd.kg ? ` (${stockYearEnd.kg} ${L.kg})` : ''}` : `${stockNow.bags} ${L.bags}${stockNow.kg ? ` (${stockNow.kg} ${L.kg})` : ''}`}</td></tr>
             {(() => {
-              const pm = profitFor(props.entries, (d) => d.startsWith(props.monthPrefix));
+              const pm = printMode === 'year' ? yearProfit : profitFor(props.entries, (d) => d.startsWith(props.monthPrefix));
               return (
                 <>
                   <tr><td>{L.saleIncome}</td><td>{fmt(pm.sale)}</td></tr>
@@ -4304,14 +4587,27 @@ function ReportPage(props: {
             })()}
           </tbody>
         </table>
-        <h2>{L.monthEntries}</h2>
+        {printMode === 'year' && (
+          <>
+            <h2>{L.monthBreakdown} — {year}</h2>
+            <table>
+              <thead><tr><th>{L.monthWord}</th><th>{L.inWord}</th><th>{L.outWord}</th><th>{L.netPending}</th><th>{L.dailyExpense}</th><th>{L.profit} / {L.loss}</th><th>{L.bags}</th></tr></thead>
+              <tbody>
+                {yearMonths.map((m) => (
+                  <tr key={m.prefix}><td>{m.label}</td><td>{fmt(m.inAmt)}</td><td>{fmt(m.outAmt)}</td><td>{fmt(m.net)}</td><td>{fmt(m.daily)}</td><td>{m.profit >= 0 ? '' : '− '}{fmt(Math.abs(m.profit))}</td><td>+{m.stockIn} / −{m.stockOut}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        <h2>{printMode === 'year' ? L.yearEntries : L.monthEntries}</h2>
         <table>
           <thead>
             <tr><th>{L.date}</th><th>{L.personName}</th><th>{L.category}</th><th>{L.amount}</th></tr>
           </thead>
           <tbody>
             {props.entries
-              .filter((e) => e.date.startsWith(props.monthPrefix))
+              .filter((e) => printMode === 'year' ? inYear(e.date) : e.date.startsWith(props.monthPrefix))
               .sort((a, b) => (a.date < b.date ? -1 : 1))
               .map((e) => (
                 <tr key={e.id}>
@@ -4322,7 +4618,7 @@ function ReportPage(props: {
                 </tr>
               ))}
             {props.dailyExpenses
-              .filter((e) => e.date.startsWith(props.monthPrefix))
+              .filter((e) => printMode === 'year' ? inYear(e.date) : e.date.startsWith(props.monthPrefix))
               .sort((a, b) => (a.date < b.date ? -1 : 1))
               .map((e) => (
                 <tr key={e.id}>
@@ -4330,6 +4626,17 @@ function ReportPage(props: {
                   <td>{L.categoriesDaily[e.category]}{e.note ? ` — ${e.note}` : ''}</td>
                   <td>{L.dailyExpense}</td>
                   <td>− {fmt(e.amount)}</td>
+                </tr>
+              ))}
+            {printMode === 'year' && yearStockList
+              .slice()
+              .sort((a, b) => (a.date < b.date ? -1 : 1))
+              .map((e) => (
+                <tr key={e.id}>
+                  <td>{fmtDate(e.date, props.lang)}</td>
+                  <td>{e.person || '—'}{e.paddyType ? ` · ${paddyTypeLabel(e.paddyType, props.lang)}` : ''}{e.note ? ` — ${e.note}` : ''}</td>
+                  <td>{e.dir === 'in' ? L.bagsIn : L.bagsOut}</td>
+                  <td>{e.dir === 'in' ? '+' : '−'} {e.bags} {L.bags}{e.kg ? ` (${e.kg} ${L.kg})` : ''}</td>
                 </tr>
               ))}
           </tbody>
