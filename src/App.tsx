@@ -12,7 +12,8 @@ import {
 } from './art';
 
 type Lang = 'ta' | 'en';
-type Page = 'home' | 'add' | 'people' | 'report';
+type Page = 'home' | 'add' | 'people' | 'report' | 'house';
+type BillType = 'phone' | 'jio' | 'electricity' | 'water' | 'rent' | 'dth' | 'groceries' | 'medicine' | 'other';
 type EntryType = 'in' | 'out';
 type Mode = 'cash' | 'upi' | 'bank';
 type OutCategory = 'paddy' | 'transport' | 'labour' | 'mill' | 'other';
@@ -60,6 +61,25 @@ interface DailyExpense {
   date: string;
   note: string;
   photo?: string;
+}
+
+interface BillPayment {
+  id: string;
+  date: string;
+  amount: number;
+}
+
+interface HouseBill {
+  id: string;
+  type: BillType;
+  name: string;
+  amount: number;
+  dueDate: string;
+  repeatMonthly: boolean;
+  note: string;
+  account: string;
+  paid: boolean;
+  payments: BillPayment[];
 }
 
 interface Reminder {
@@ -111,6 +131,7 @@ interface Store {
   reminders: Reminder[];
   peoplePhones: Record<string, string>;
   rates: Record<string, { rate: number; date: string }>;
+  houseBills: HouseBill[];
 }
 
 const STORAGE_KEY = 'nel-kanakku-v1';
@@ -286,6 +307,47 @@ const t = {
     estBagKg: 'கிலோ போடாத மூட்டைக்கு 75 கிலோ என மதிப்பீடு',
     noRate: 'விலை போடவில்லை',
     monthEntries: 'இந்த மாத பதிவுகள்',
+    house: '🏠 வீடு',
+    houseTitle: '🏠 வீட்டு பில்கள்',
+    houseSubtitle: 'போன் பில், Jio இணையம், EB பில் — எப்போது கட்ட வேண்டும் என்று இங்கே தெரியும்',
+    addBill: 'பில் சேர்',
+    editBill: 'பில் திருத்து',
+    billType: 'பில் வகை',
+    billName: 'பில் பெயர்',
+    billNamePlaceholder: 'எ.கா. அப்பா போன் பில்',
+    dueDate: 'கட்ட வேண்டிய தேதி',
+    repeatMonthly: 'ஒவ்வொரு மாதமும் வருமா?',
+    yesMonthly: '🔁 ஆம், மாதம் மாதம்',
+    noOnce: 'ஒரு முறை மட்டும்',
+    accountOptional: 'போன் / கணக்கு எண் (விருப்பம்)',
+    fillBill: 'தொகையும் கட்ட வேண்டிய தேதியும் போடவும்',
+    noBills: 'இன்னும் வீட்டு பில்கள் இல்லை. மேலே பில் வகையை தேர்ந்தெடுத்து முதல் பில்லை சேர்க்கவும்.',
+    markPaid: '✓ கட்டிவிட்டேன்',
+    paidWord: 'கட்டியாகிவிட்டது ✓',
+    edit: '✏️ திருத்து',
+    cancelEdit: 'திருத்தம் வேண்டாம்',
+    paymentHistory: 'கட்டிய வரலாறு',
+    noPayments: 'இன்னும் கட்டவில்லை',
+    upcomingBills: 'வரவிருக்கும் பில்கள்',
+    upcomingTotal: 'வரவிருக்கும் மொத்தம்',
+    overdueTotal: 'தாமதமான பில்கள்',
+    paidThisMonth: 'இந்த மாதம் கட்டியது',
+    dueInDays: (n: number) => n === 1 ? 'நாளை கட்ட வேண்டும்' : `${n} நாட்களில் கட்ட வேண்டும்`,
+    overdueDays: (n: number) => n === 1 ? '1 நாள் தாமதம்!' : `${n} நாட்கள் தாமதம்!`,
+    monthlyBadge: '🔁 மாதம் மாதம்',
+    nextDue: 'அடுத்து கட்ட வேண்டியது',
+    houseOpen: 'வீட்டு பில்கள் பார்',
+    categoriesHouse: {
+      phone: '📱 போன் பில்',
+      jio: '🌐 Jio இணையம்',
+      electricity: '⚡ மின்சாரம் (EB)',
+      water: '💧 தண்ணீர்',
+      rent: '🏠 வீட்டு வாடகை',
+      dth: '📺 DTH / கேபிள்',
+      groceries: '🛒 மளிகை',
+      medicine: '💊 மருந்து',
+      other: 'மற்ற பில்',
+    } as Record<BillType, string>,
     categoriesDaily: {
       food: '🍚 சாப்பாடு',
       tea: '☕ டீ / காபி',
@@ -495,6 +557,47 @@ const t = {
     estBagKg: 'Bags without kg estimated at 75 kg/bag',
     noRate: 'No rate entered',
     monthEntries: 'This month entries',
+    house: '🏠 House',
+    houseTitle: '🏠 House bills',
+    houseSubtitle: 'Phone bill, Jio internet, EB bill — see when to pay here',
+    addBill: 'Add bill',
+    editBill: 'Edit bill',
+    billType: 'Bill type',
+    billName: 'Bill name',
+    billNamePlaceholder: "e.g. Appa's phone bill",
+    dueDate: 'Due date (pay by)',
+    repeatMonthly: 'Does it come every month?',
+    yesMonthly: '🔁 Yes, monthly',
+    noOnce: 'One time only',
+    accountOptional: 'Phone / account number (optional)',
+    fillBill: 'Please enter amount and due date',
+    noBills: 'No house bills yet. Choose a bill type above and add your first bill.',
+    markPaid: '✓ I paid it',
+    paidWord: 'Paid ✓',
+    edit: '✏️ Edit',
+    cancelEdit: 'Cancel editing',
+    paymentHistory: 'Payment history',
+    noPayments: 'Not paid yet',
+    upcomingBills: 'Upcoming bills',
+    upcomingTotal: 'Upcoming total',
+    overdueTotal: 'Overdue bills',
+    paidThisMonth: 'Paid this month',
+    dueInDays: (n: number) => n === 1 ? 'Pay tomorrow' : `Pay in ${n} days`,
+    overdueDays: (n: number) => n === 1 ? '1 day overdue!' : `${n} days overdue!`,
+    monthlyBadge: '🔁 Monthly',
+    nextDue: 'Next due',
+    houseOpen: 'See house bills',
+    categoriesHouse: {
+      phone: '📱 Phone bill',
+      jio: '🌐 Jio Internet',
+      electricity: '⚡ Electricity (EB)',
+      water: '💧 Water',
+      rent: '🏠 House rent',
+      dth: '📺 DTH / Cable',
+      groceries: '🛒 Groceries',
+      medicine: '💊 Medicine',
+      other: 'Other bill',
+    } as Record<BillType, string>,
     categoriesDaily: {
       food: '🍚 Food',
       tea: '☕ Tea / coffee',
@@ -547,6 +650,38 @@ function addDays(dateStr: string, days: number): string {
   d.setDate(d.getDate() + days);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function addMonths(dateStr: string, months: number): string {
+  const d = new Date(dateStr + 'T00:00:00');
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, lastDay));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function daysUntil(dateStr: string): number {
+  const a = new Date(todayStr() + 'T00:00:00').getTime();
+  const b = new Date(dateStr + 'T00:00:00').getTime();
+  return Math.round((b - a) / 86400000);
+}
+
+const BILL_TYPES: BillType[] = ['phone', 'jio', 'electricity', 'water', 'rent', 'dth', 'groceries', 'medicine', 'other'];
+
+function billDisplayName(bill: HouseBill, lang: Lang): string {
+  return bill.name.trim() || t[lang].categoriesHouse[bill.type].replace(/^\S+\s/, '');
+}
+
+function billStatusText(bill: HouseBill, lang: Lang): string {
+  const L = t[lang];
+  if (bill.paid) return L.paidWord;
+  const d = daysUntil(bill.dueDate);
+  if (d < 0) return `⚠️ ${L.overdueDays(-d)}`;
+  if (d === 0) return `⚠️ ${L.dueToday}`;
+  return L.dueInDays(d);
 }
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -634,12 +769,13 @@ function loadStore(): Store {
         reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
         peoplePhones: parsed.peoplePhones && typeof parsed.peoplePhones === 'object' ? parsed.peoplePhones : {},
         rates: parsed.rates && typeof parsed.rates === 'object' ? parsed.rates : {},
+        houseBills: Array.isArray(parsed.houseBills) ? parsed.houseBills.map((b) => ({ ...b, payments: Array.isArray(b.payments) ? b.payments : [], paid: !!b.paid })) : [],
       };
     }
   } catch {
     // corrupted storage -> start fresh
   }
-  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta', reminders: [], peoplePhones: {}, rates: {} };
+  return { entries: [], stock: [], dailyExpenses: [], lang: 'ta', reminders: [], peoplePhones: {}, rates: {}, houseBills: [] };
 }
 
 
@@ -1118,7 +1254,44 @@ export default function App() {
   const recentLorryCharge = lorryTrips
     .filter((trip) => trip.lorry.charge && trip.date >= addDays(today, -7))
     .reduce((sum, trip) => sum + (trip.lorry.charge ?? 0), 0);
+  const sortedBills = [...store.houseBills].sort((a, b) =>
+    a.paid === b.paid ? (a.dueDate < b.dueDate ? -1 : 1) : a.paid ? 1 : -1);
+  const unpaidBills = sortedBills.filter((b) => !b.paid);
+  const dueBills = unpaidBills.filter((b) => daysUntil(b.dueDate) <= 3);
+  const housePaidThisMonth = store.houseBills.reduce(
+    (sum, b) => sum + b.payments.filter((pay) => pay.date.startsWith(monthPrefix)).reduce((a, pay) => a + pay.amount, 0), 0);
+  const houseUpcomingTotal = unpaidBills.filter((b) => daysUntil(b.dueDate) >= 0).reduce((a, b) => a + b.amount, 0);
+  const houseOverdueTotal = unpaidBills.filter((b) => daysUntil(b.dueDate) < 0).reduce((a, b) => a + b.amount, 0);
+  const saveHouseBill = (bill: HouseBill) => {
+    setStore((st) => ({
+      ...st,
+      houseBills: st.houseBills.some((b) => b.id === bill.id)
+        ? st.houseBills.map((b) => (b.id === bill.id ? bill : b))
+        : [bill, ...st.houseBills],
+    }));
+    setToast(L.saved);
+  };
+  const deleteHouseBill = (id: string) => {
+    if (!window.confirm(L.confirmDelete)) return;
+    setStore((st) => ({ ...st, houseBills: st.houseBills.filter((b) => b.id !== id) }));
+  };
+  const markBillPaid = (id: string) => {
+    setStore((st) => ({
+      ...st,
+      houseBills: st.houseBills.map((b) => {
+        if (b.id !== id || b.paid) return b;
+        const payments = [{ id: uid(), date: today, amount: b.amount }, ...b.payments];
+        return b.repeatMonthly
+          ? { ...b, payments, dueDate: addMonths(b.dueDate, 1), paid: false }
+          : { ...b, payments, paid: true };
+      }),
+    }));
+    setToast(L.saved);
+  };
   const assistantReminders: string[] = [];
+  for (const b of dueBills) {
+    assistantReminders.push(`🏠 ${billDisplayName(b, lang)} — ${fmt(b.amount)} · ${billStatusText(b, lang)} (${fmtDate(b.dueDate, lang)})`);
+  }
   if (!hasEntryToday) assistantReminders.push(L.remNoEntry);
   if (store.stock.length > 0 && stockNow.bags <= 20) assistantReminders.push(L.remStockLow);
   if (recentLorryCharge > 0) assistantReminders.push(`${L.remLorryCharge} ${fmt(recentLorryCharge)}`);
@@ -1164,8 +1337,11 @@ export default function App() {
     const weatherText = weather
       ? `${L.weatherTitle}: ${weatherWord(weather.code, lang)}, ${weather.temp}°C${weather.rainChance != null ? `, ${L.rainChance} ${weather.rainChance}%` : ''}`
       : '';
+    const houseText = dueBills.length
+      ? `${L.houseTitle}: ${dueBills.map((b) => `${billDisplayName(b, lang)}, ${fmt(b.amount)}, ${billStatusText(b, lang)}`).join('. ')}`
+      : '';
     const profitText = `${L.profitTitle}: ${L.monthlySummary} ${profitMonth.profit >= 0 ? L.profit : L.loss} ${fmt(Math.abs(profitMonth.profit))}`;
-    const text = [L.assistantGreeting, weatherText, ...assistantLines, profitText, pendingText, reminderText2, `${L.reminders}: ${assistantReminders.join(' ')}`].filter(Boolean).join('. ');
+    const text = [L.assistantGreeting, weatherText, ...assistantLines, houseText, profitText, pendingText, reminderText2, `${L.reminders}: ${assistantReminders.join(' ')}`].filter(Boolean).join('. ');
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
     utterance.rate = 0.92;
@@ -1238,6 +1414,35 @@ export default function App() {
               </div>
             </section>
 
+
+            <section className="tool-card house-home-card">
+              <h2>{L.houseTitle}</h2>
+              <p className="hint">{L.houseSubtitle}</p>
+              {unpaidBills.length === 0 ? (
+                <p className="hint">{L.noBills}</p>
+              ) : (
+                <ul className="house-mini-list">
+                  {unpaidBills.slice(0, 3).map((b) => {
+                    const d = daysUntil(b.dueDate);
+                    return (
+                      <li key={b.id} className={d < 0 ? 'overdue' : d === 0 ? 'due' : d <= 3 ? 'soon' : ''}>
+                        <span>{L.categoriesHouse[b.type].split(' ')[0]} {billDisplayName(b, lang)}</span>
+                        <strong>{fmt(b.amount)}</strong>
+                        <small>{billStatusText(b, lang)} · {fmtDate(b.dueDate, lang)}</small>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <div className="house-home-totals">
+                <span>{L.upcomingTotal}: <strong>{fmt(houseUpcomingTotal)}</strong></span>
+                {houseOverdueTotal > 0 && <span className="house-overdue-text">{L.overdueTotal}: <strong>{fmt(houseOverdueTotal)}</strong></span>}
+                <span>{L.paidThisMonth}: <strong>{fmt(housePaidThisMonth)}</strong></span>
+              </div>
+              <button type="button" className="big-btn house-btn" onClick={() => setPage('house')}>
+                🏠 {L.houseOpen}
+              </button>
+            </section>
 
             <section className="tool-card weather-card">
               <h2>{L.weatherTitle}</h2>
@@ -1614,6 +1819,20 @@ export default function App() {
           </>
         )}
 
+        {page === 'house' && (
+          <HousePage
+            lang={lang}
+            bills={sortedBills}
+            paidThisMonth={housePaidThisMonth}
+            upcomingTotal={houseUpcomingTotal}
+            overdueTotal={houseOverdueTotal}
+            onSave={saveHouseBill}
+            onDelete={deleteHouseBill}
+            onMarkPaid={markBillPaid}
+            onError={setToast}
+          />
+        )}
+
         {page === 'report' && (
           <ReportPage
             lang={lang}
@@ -1658,6 +1877,9 @@ export default function App() {
         onAddReminder={addReminder}
         openCalculator={() => { setPage('home'); setCalcOpen(true); window.scrollTo({ top: 0 }); }}
         speakBriefing={speakSummary}
+        houseBills={sortedBills}
+        onAddHouseBill={saveHouseBill}
+        openHouse={() => setPage('house')}
       />
 
       {toast && (
@@ -1689,6 +1911,221 @@ export default function App() {
   );
 }
 
+
+/* ---------------- House bills ---------------- */
+function HousePage(props: {
+  lang: Lang;
+  bills: HouseBill[];
+  paidThisMonth: number;
+  upcomingTotal: number;
+  overdueTotal: number;
+  onSave: (bill: HouseBill) => void;
+  onDelete: (id: string) => void;
+  onMarkPaid: (id: string) => void;
+  onError: (msg: string) => void;
+}) {
+  const L = t[props.lang];
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [type, setType] = useState<BillType>('phone');
+  const [name, setName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [dueDate, setDueDate] = useState(todayStr());
+  const [repeatMonthly, setRepeatMonthly] = useState(true);
+  const [note, setNote] = useState('');
+  const [account, setAccount] = useState('');
+
+  const resetForm = () => {
+    setEditingId(null);
+    setName('');
+    setAmount('');
+    setDueDate(todayStr());
+    setNote('');
+    setAccount('');
+  };
+
+  const startEdit = (bill: HouseBill) => {
+    setEditingId(bill.id);
+    setType(bill.type);
+    setName(bill.name);
+    setAmount(String(bill.amount));
+    setDueDate(bill.dueDate);
+    setRepeatMonthly(bill.repeatMonthly);
+    setNote(bill.note);
+    setAccount(bill.account);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const submit = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const value = Number(amount);
+    if (!value || value <= 0 || !dueDate) {
+      props.onError(L.fillBill);
+      return;
+    }
+    const existing = editingId ? props.bills.find((b) => b.id === editingId) : undefined;
+    props.onSave({
+      id: existing?.id ?? uid(),
+      type,
+      name: name.trim(),
+      amount: value,
+      dueDate,
+      repeatMonthly,
+      note: note.trim(),
+      account: account.trim(),
+      paid: existing?.paid ?? false,
+      payments: existing?.payments ?? [],
+    });
+    resetForm();
+  };
+
+  return (
+    <>
+      <section className="house-head-card">
+        <h2>{L.houseTitle}</h2>
+        <p>{L.houseSubtitle}</p>
+        <div className="house-stats">
+          <div className="house-stat">
+            <span>{L.upcomingTotal}</span>
+            <strong>{fmt(props.upcomingTotal)}</strong>
+          </div>
+          <div className="house-stat overdue">
+            <span>{L.overdueTotal}</span>
+            <strong>{fmt(props.overdueTotal)}</strong>
+          </div>
+          <div className="house-stat paid">
+            <span>{L.paidThisMonth}</span>
+            <strong>{fmt(props.paidThisMonth)}</strong>
+          </div>
+        </div>
+      </section>
+
+      <form className="form house-form" onSubmit={submit}>
+        <div className="field-label">{L.billType}</div>
+        <div className="chip-row">
+          {BILL_TYPES.map((bt) => (
+            <button
+              key={bt}
+              type="button"
+              className={type === bt ? 'chip active' : 'chip'}
+              onClick={() => setType(bt)}
+            >
+              {L.categoriesHouse[bt]}
+            </button>
+          ))}
+        </div>
+        <label>
+          {L.billName}
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={L.billNamePlaceholder}
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          {L.amount}
+          <input
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+            inputMode="decimal"
+            placeholder="0"
+          />
+        </label>
+        <label>
+          {L.dueDate}
+          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        </label>
+        <div className="field-label">{L.repeatMonthly}</div>
+        <div className="chip-row two">
+          <button type="button" className={repeatMonthly ? 'chip big active' : 'chip big'} onClick={() => setRepeatMonthly(true)}>
+            {L.yesMonthly}
+          </button>
+          <button type="button" className={!repeatMonthly ? 'chip big active' : 'chip big'} onClick={() => setRepeatMonthly(false)}>
+            {L.noOnce}
+          </button>
+        </div>
+        <label>
+          {L.accountOptional}
+          <input value={account} onChange={(e) => setAccount(e.target.value)} autoComplete="off" />
+        </label>
+        <label>
+          {L.note}
+          <input value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+        </label>
+        <button type="submit" className="save-btn house-save">
+          {editingId ? L.editBill : `🏠 ${L.addBill}`}
+        </button>
+        {editingId && (
+          <button type="button" className="chip" onClick={resetForm}>
+            {L.cancelEdit}
+          </button>
+        )}
+      </form>
+
+      <h2 className="section-title">{L.upcomingBills}</h2>
+      {props.bills.length === 0 ? (
+        <div className="empty">
+          <EmptyArt />
+          <p>{L.noBills}</p>
+        </div>
+      ) : (
+        <ul className="house-bill-list">
+          {props.bills.map((bill) => {
+            const d = daysUntil(bill.dueDate);
+            const statusClass = bill.paid ? 'paid' : d < 0 ? 'overdue' : d === 0 ? 'due' : d <= 3 ? 'soon' : 'upcoming';
+            return (
+              <li key={bill.id} className={`house-bill ${statusClass}`}>
+                <div className="house-bill-main">
+                  <div className="house-bill-name">
+                    {L.categoriesHouse[bill.type].split(' ')[0]} {billDisplayName(bill, props.lang)}
+                    {bill.repeatMonthly && <span className="house-badge">{L.monthlyBadge}</span>}
+                  </div>
+                  <div className="house-bill-meta">
+                    {L.categoriesHouse[bill.type]} · {bill.paid ? L.paidWord : `${L.nextDue}: ${fmtDate(bill.dueDate, props.lang)}`}
+                    {bill.account ? ` · ${bill.account}` : ''}
+                    {bill.note ? ` · ${bill.note}` : ''}
+                  </div>
+                  <div className={`house-bill-status ${statusClass}`}>{billStatusText(bill, props.lang)}</div>
+                  <details className="house-history">
+                    <summary>{L.paymentHistory} ({bill.payments.length})</summary>
+                    {bill.payments.length === 0 ? (
+                      <div className="house-history-empty">{L.noPayments}</div>
+                    ) : (
+                      <ul>
+                        {bill.payments.map((pay) => (
+                          <li key={pay.id}>
+                            <span>{fmtDate(pay.date, props.lang)}</span>
+                            <strong>{fmt(pay.amount)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </details>
+                </div>
+                <div className="house-bill-side">
+                  <div className="house-bill-amount">{fmt(bill.amount)}</div>
+                  {!bill.paid && (
+                    <button type="button" className="house-paid-btn" onClick={() => props.onMarkPaid(bill.id)}>
+                      {L.markPaid}
+                    </button>
+                  )}
+                  <div className="house-bill-actions">
+                    <button type="button" className="chip" onClick={() => startEdit(bill)}>
+                      {L.edit}
+                    </button>
+                    <button type="button" className="delete-btn" aria-label={L.delete} onClick={() => props.onDelete(bill.id)}>
+                      🗑
+                    </button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
 
 /* ---------------- Rate Calculator ---------------- */
 function RateCalculator(props: {
@@ -1764,6 +2201,7 @@ type BotFlow =
   | { kind: 'stock'; step: 'dir' | 'bags' | 'person'; dir?: 'in' | 'out'; bags?: number }
   | { kind: 'guide'; step: number }
   | { kind: 'reminder'; step: 'text' | 'date'; text?: string }
+  | { kind: 'house'; step: 'type' | 'amount' | 'due' | 'repeat'; billType?: BillType; amount?: number; dueDate?: string }
   | { kind: 'confirm'; save: () => string; desc: string }
   | { kind: 'clarify'; amount: number; name: string }
   | null;
@@ -1798,6 +2236,9 @@ function AssistantBot(props: {
   onAddReminder: (text: string, date: string) => void;
   openCalculator: () => void;
   speakBriefing: () => void;
+  houseBills: HouseBill[];
+  onAddHouseBill: (bill: HouseBill) => void;
+  openHouse: () => void;
 }) {
   const lang = props.lang;
   const L = t[lang];
@@ -1839,6 +2280,8 @@ function AssistantBot(props: {
       { label: ta ? '💹 லாபம் எவ்வளவு?' : '💹 How much profit?', action: 'profit' },
       { label: ta ? '🔔 நினைவூட்டல் சேர்' : '🔔 Add reminder', action: 'reminder' },
       { label: ta ? '🧮 விலை கணக்கு' : '🧮 Rate calculator', action: 'calc' },
+      { label: ta ? '🏠 வீட்டு பில் எப்போ கட்டணும்?' : '🏠 When to pay house bills?', action: 'house' },
+      { label: ta ? '🧾 வீட்டு பில் சேர்' : '🧾 Add house bill', action: 'house-add' },
       { label: ta ? '🌦 வானிலை' : '🌦 Weather', action: 'weather' },
       { label: ta ? '❓ App eppadi use panradhu?' : '❓ How to use this app?', action: 'guide' },
     ] as BotChip[],
@@ -1895,13 +2338,15 @@ function AssistantBot(props: {
       '2️⃣ சேர் (➕): பணம் வந்தது, பணம் போனது, நெல் மூட்டை, தினசரி செலவு — நான்கும் இங்கே சேர்க்கலாம். லாரி விவரமும் மூட்டை பகுதியில் போடலாம்.',
       '3️⃣ ஆட்கள் (👥): யார் எவ்வளவு கொடுத்தார், யாருக்கு எவ்வளவு கொடுத்தோம் என்று பெயர் வாரியாக தெரியும்.',
       '4️⃣ அறிக்கை (📊): இன்று / வாரம் / மாதம் அறிக்கை, WhatsApp-க்கு அனுப்பும் அறிக்கை, லாரி பயணங்கள் இங்கே உள்ளன.',
-      '5️⃣ இந்த PA பொத்தான்: நான் உங்கள் PA. என்னிடம் பேசியே செலவு சேர்க்கலாம். எ.கா. 🎤 அழுத்தி “டீ ஐம்பது” என்று சொல்லவும். அவ்வளவுதான்! ✓',
+      '5️⃣ வீடு (🏠): முகப்பில் உள்ள வீட்டு பில் அட்டையில் போன் பில், Jio, EB பில் எப்போது கட்ட வேண்டும் என்று பார்க்கலாம், கட்டியதும் ✓ போடலாம்.',
+      '6️⃣ இந்த PA பொத்தான்: நான் உங்கள் PA. என்னிடம் பேசியே செலவு சேர்க்கலாம். எ.கா. 🎤 அழுத்தி “டீ ஐம்பது” என்று சொல்லவும். அவ்வளவுதான்! ✓',
     ] : [
       '1️⃣ Home (🏠): today’s summary, balance and paddy stock are shown here.',
       '2️⃣ Add (➕): money received, money sent, paddy bags and daily expenses — add all four here. Lorry details go in the Bags section.',
       '3️⃣ People (👥): see person-wise who gave how much and who we gave to.',
       '4️⃣ Report (📊): today / week / month report, WhatsApp report and lorry trips are here.',
-      '5️⃣ This PA button: I am your PA. Just speak to me to add an expense. e.g. tap 🎤 and say “Tea fifty”. That’s all! ✓',
+      '5️⃣ House (🏠): the house bills card on Home shows when to pay phone, Jio and EB bills; tap ✓ after paying.',
+      '6️⃣ This PA button: I am your PA. Just speak to me to add an expense. e.g. tap 🎤 and say “Tea fifty”. That’s all! ✓',
     ],
     next: ta ? 'அடுத்து ▶' : 'Next ▶',
     guideDone: ta ? 'முடிந்தது ✓ வேறு என்ன உதவி வேண்டும்?' : 'Done ✓ What else can I help with?',
@@ -1920,8 +2365,26 @@ function AssistantBot(props: {
       const due = props.dueReminders.length
         ? (ta ? `\n🔔 இன்றைய நினைவூட்டல்: ${props.dueReminders.map((r) => r.text).join(', ')}` : `\n🔔 Due reminders: ${props.dueReminders.map((r) => r.text).join(', ')}`)
         : '';
-      return B.todayAns + `\n💹 ${ta ? 'இந்த மாத லாபம்' : 'Profit this month'}: ${fmt(props.profitMonth)}` + due;
+      const billsDue = props.houseBills.filter((b) => !b.paid && daysUntil(b.dueDate) <= 3);
+      const billLine = billsDue.length
+        ? `\n🏠 ${ta ? 'வீட்டு பில்' : 'House bills'}: ${billsDue.map((b) => `${billDisplayName(b, lang)} ${fmt(b.amount)} — ${billStatusText(b, lang)}`).join(', ')}`
+        : '';
+      return B.todayAns + `\n💹 ${ta ? 'இந்த மாத லாபம்' : 'Profit this month'}: ${fmt(props.profitMonth)}` + billLine + due;
     },
+    houseAns: () => {
+      const unpaid = props.houseBills.filter((b) => !b.paid);
+      if (unpaid.length === 0) return ta ? 'வீட்டு பில்கள் எதுவும் நிலுவையில் இல்லை ✓ பில் சேர்க்க “வீட்டு பில் சேர்” அழுத்தவும்.' : 'No house bills pending ✓ Tap “Add house bill” to add one.';
+      return (ta ? '🏠 வீட்டு பில்கள் — எப்போது கட்ட வேண்டும்:\n' : '🏠 House bills — when to pay:\n') +
+        unpaid.slice(0, 8).map((b) => `• ${L.categoriesHouse[b.type]} ${billDisplayName(b, lang)}: ${fmt(b.amount)} — ${billStatusText(b, lang)} (${fmtDate(b.dueDate, lang)})`).join('\n');
+    },
+    askBillType: ta ? 'என்ன பில்? கீழே தேர்ந்தெடுக்கவும்:' : 'Which bill? Choose below:',
+    askBillAmount: ta ? 'பில் தொகை எவ்வளவு? எண்ணை எழுதவும் / பேசவும். எ.கா. 999' : 'Bill amount? Type / speak the number. e.g. 999',
+    askBillDue: ta ? 'எப்போது கட்ட வேண்டும்? கீழே தேர்ந்தெடுக்கவும், அல்லது தேதி எண் எழுதவும். எ.கா. 5' : 'When to pay? Choose below, or type the date number. e.g. 5',
+    askBillRepeat: ta ? 'இந்த பில் ஒவ்வொரு மாதமும் வருமா?' : 'Does this bill come every month?',
+    billSaved: (bill: HouseBill) => ta
+      ? `சேமித்துவிட்டேன் ✓ ${L.categoriesHouse[bill.type]} — ${fmt(bill.amount)}, ${fmtDate(bill.dueDate, lang)} கட்ட வேண்டும்${bill.repeatMonthly ? ' (மாதம் மாதம்)' : ''}. நான் நினைவூட்டுவேன் 🔔`
+      : `Saved ✓ ${L.categoriesHouse[bill.type]} — ${fmt(bill.amount)}, pay by ${fmtDate(bill.dueDate, lang)}${bill.repeatMonthly ? ' (monthly)' : ''}. I will remind you 🔔`,
+    openHouse: ta ? '🏠 வீடு பக்கம் திற' : '🏠 Open House page',
     autoSpeakLabel: ta ? '🔊 பதிலை பேசு' : '🔊 Speak replies',
     openAdd: ta ? 'சேர் பக்கம் திற' : 'Open Add page',
   };
@@ -1950,6 +2413,32 @@ function AssistantBot(props: {
     setOpen(true);
     // Fresh greeting (with today's line) until a real conversation starts.
     if (msgs.length <= 1) setMsgs([{ id: uid(), from: 'bot', text: B.greet }]);
+  };
+
+  const detectBillType = (low: string): BillType | null => {
+    if (/(jio|ஜியோ|internet|இணையம்|wifi|broadband)/i.test(low)) return 'jio';
+    if (/(phone|போன்|mobile|மொபைல்|recharge|ரீசார்ஜ்)/i.test(low)) return 'phone';
+    if (/(electric|eb\b|மின்சாரம்|current bill|கரண்ட்)/i.test(low)) return 'electricity';
+    if (/(water|தண்ணீர்|தண்ணி)/i.test(low)) return 'water';
+    if (/(rent|வாடகை)/i.test(low)) return 'rent';
+    if (/(dth|cable|கேபிள்|tv\b)/i.test(low)) return 'dth';
+    if (/(grocer|மளிகை|காய்கறி)/i.test(low)) return 'groceries';
+    if (/(medicine|மருந்து)/i.test(low)) return 'medicine';
+    return null;
+  };
+  const parseDueDate = (text: string, low: string): string | null => {
+    if (/(innaiku|இன்று|today)/i.test(low)) return todayStr();
+    if (/(naalaiku|நாளை|tomorrow)/i.test(low)) return addDays(todayStr(), 1);
+    const iso = text.match(/\d{4}-\d{2}-\d{2}/);
+    if (iso) return iso[0];
+    const { amount } = parseSpokenAmount(text);
+    if (amount && amount >= 1 && amount <= 31) {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(Math.round(amount))}`;
+      return thisMonth >= todayStr() ? thisMonth : addMonths(thisMonth, 1);
+    }
+    return null;
   };
 
   const saveDaily = (category: DailyCategory, amount: number, note: string) => {
@@ -1982,6 +2471,8 @@ function AssistantBot(props: {
     else if (action === 'weather') { setFlow(null); botSay(B.weatherAns); }
     else if (action === 'reminder') { setFlow({ kind: 'reminder', step: 'text' }); botSay(B.askReminderText); }
     else if (action === 'calc') { setFlow(null); botSay(ta ? 'விலை கணக்கு திறந்துவிட்டேன் 🧮 மூட்டை, கிலோ, விலை போடவும்.' : 'Opened the rate calculator 🧮 Enter bags, kg and rate.'); setOpen(false); props.openCalculator(); }
+    else if (action === 'house') { setFlow(null); botSay(B.houseAns()); }
+    else if (action === 'house-add') { setFlow({ kind: 'house', step: 'type' }); botSay(B.askBillType); }
     else if (action === 'briefing') { setFlow(null); botSay(B.briefingAns()); props.speakBriefing(); }
   };
 
@@ -2026,6 +2517,24 @@ function AssistantBot(props: {
       props.onAddReminder(flow.text, date);
       setFlow(null);
       botSay(B.reminderSaved(flow.text, date));
+    } else if (a.startsWith('billtype:')) {
+      setFlow({ kind: 'house', step: 'amount', billType: a.slice(9) as BillType });
+      botSay(B.askBillAmount);
+    } else if ((a === 'bill-due-today' || a === 'bill-due-tomorrow' || a === 'bill-due-week') && flow?.kind === 'house') {
+      const dueDate = a === 'bill-due-today' ? todayStr() : a === 'bill-due-tomorrow' ? addDays(todayStr(), 1) : addDays(todayStr(), 7);
+      setFlow({ ...flow, step: 'repeat', dueDate });
+      botSay(B.askBillRepeat);
+    } else if ((a === 'bill-monthly' || a === 'bill-once') && flow?.kind === 'house' && flow.billType && flow.amount && flow.dueDate) {
+      const bill: HouseBill = {
+        id: uid(), type: flow.billType, name: '', amount: flow.amount, dueDate: flow.dueDate,
+        repeatMonthly: a === 'bill-monthly', note: '', account: '', paid: false, payments: [],
+      };
+      props.onAddHouseBill(bill);
+      setFlow(null);
+      botSay(B.billSaved(bill));
+    } else if (a === 'open-house') {
+      setOpen(false);
+      props.openHouse();
     } else if (a === 'open-add') {
       setOpen(false);
       props.goAdd('stock');
@@ -2112,6 +2621,37 @@ function AssistantBot(props: {
       } else botSay(B.askReminderDate);
       return;
     }
+    if (flow?.kind === 'house') {
+      if (flow.step === 'type') {
+        const bt = detectBillType(low);
+        if (bt) { setFlow({ kind: 'house', step: 'amount', billType: bt }); botSay(B.askBillAmount); }
+        else botSay(B.askBillType);
+        return;
+      }
+      if (flow.step === 'amount') {
+        const { amount } = parseSpokenAmount(text);
+        if (amount) { setFlow({ ...flow, step: 'due', amount }); botSay(B.askBillDue); }
+        else botSay(B.amountError);
+        return;
+      }
+      if (flow.step === 'due') {
+        const dueDate = parseDueDate(text, low);
+        if (dueDate) { setFlow({ ...flow, step: 'repeat', dueDate }); botSay(B.askBillRepeat); }
+        else botSay(B.askBillDue);
+        return;
+      }
+      if (flow.step === 'repeat' && flow.billType && flow.amount && flow.dueDate) {
+        const monthly = !/(illa|illai|no|once|இல்லை|ஒரு முறை)/i.test(low);
+        const bill: HouseBill = {
+          id: uid(), type: flow.billType, name: '', amount: flow.amount, dueDate: flow.dueDate,
+          repeatMonthly: monthly, note: '', account: '', paid: false, payments: [],
+        };
+        props.onAddHouseBill(bill);
+        setFlow(null);
+        botSay(B.billSaved(bill));
+        return;
+      }
+    }
     if (flow?.kind === 'confirm') {
       if (/^(ஆம்|yes|ama|aama|ok|சரி)/i.test(text)) { const msg = flow.save(); setFlow(null); botSay(msg); }
       else { setFlow(null); botSay(B.cancelled); }
@@ -2119,6 +2659,18 @@ function AssistantBot(props: {
     }
 
     // Free text understanding
+    if (/(bill|பில்|jio|ஜியோ)/i.test(low)) {
+      const bt = detectBillType(low);
+      const { amount } = parseSpokenAmount(text);
+      if (/(add|ser|சேர்|podu|போடு|new)/i.test(low) || (bt && amount)) {
+        if (bt && amount) { setFlow({ kind: 'house', step: 'due', billType: bt, amount }); botSay(B.askBillDue); }
+        else if (bt) { setFlow({ kind: 'house', step: 'amount', billType: bt }); botSay(B.askBillAmount); }
+        else startFlow('house-add');
+      } else {
+        botSay(B.houseAns());
+      }
+      return;
+    }
     if (/(profit|லாபம்|labam|laabam)/i.test(low)) { botSay(B.profitAns); return; }
     if (/(weather|வானிலை|mazhai|மழை.*varuma)/i.test(low)) { botSay(B.weatherAns); return; }
     if (/(calculator|rate.*kanakku|விலை கணக்கு|vilai kanakku)/i.test(low)) { startFlow('calc'); return; }
@@ -2189,6 +2741,22 @@ function AssistantBot(props: {
       return [
         { label: ta ? 'இன்று' : 'Today', action: 'rem-today' },
         { label: ta ? 'நாளை' : 'Tomorrow', action: 'rem-tomorrow' },
+      ];
+    }
+    if (flow?.kind === 'house' && flow.step === 'type') {
+      return BILL_TYPES.map((bt) => ({ label: L.categoriesHouse[bt], action: `billtype:${bt}` }));
+    }
+    if (flow?.kind === 'house' && flow.step === 'due') {
+      return [
+        { label: ta ? 'இன்று' : 'Today', action: 'bill-due-today' },
+        { label: ta ? 'நாளை' : 'Tomorrow', action: 'bill-due-tomorrow' },
+        { label: ta ? '7 நாட்களில்' : 'In 7 days', action: 'bill-due-week' },
+      ];
+    }
+    if (flow?.kind === 'house' && flow.step === 'repeat') {
+      return [
+        { label: L.yesMonthly, action: 'bill-monthly' },
+        { label: L.noOnce, action: 'bill-once' },
       ];
     }
     if (flow?.kind === 'guide') {

@@ -795,3 +795,84 @@ button { transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.1
   .print-sheet th, .print-sheet td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; }
   .print-sheet th { background: #eef5e9; }
 }
+
+/* ---------- House bills ---------- */
+.house-home-card { background: linear-gradient(160deg, #fff8ea, #fdf0d2); border-color: #ecd9a3; }
+.house-btn { background: linear-gradient(180deg, #c99327, #a97615); margin-top: 12px; box-shadow: 0 4px 12px rgba(169,118,21,0.3); }
+.house-mini-list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.house-mini-list li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px;
+  background: #fff; border: 1px solid #f0e2b8; border-left: 5px solid #c9d6b8;
+  border-radius: 12px; padding: 9px 12px; font-size: 15.5px; min-width: 0;
+}
+.house-mini-list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.house-mini-list li strong { white-space: nowrap; color: #8a5a06; }
+.house-mini-list li small { width: 100%; color: #76856a; font-size: 13px; }
+.house-mini-list li.overdue { border-left-color: #d94f3d; background: #fdeceb; }
+.house-mini-list li.due { border-left-color: #e67e22; background: #fff4e5; }
+.house-mini-list li.soon { border-left-color: #e8b84b; }
+.house-home-totals { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14.5px; color: #5c6b52; }
+.house-home-totals strong { color: #14532a; }
+.house-overdue-text, .house-overdue-text strong { color: #c0392b !important; }
+.house-head-card {
+  background: linear-gradient(150deg, #fdf6dd, #f9ecc0);
+  border: 1px solid #e6cf8a; border-radius: 20px; padding: 17px 18px; margin-bottom: 14px;
+  box-shadow: 0 4px 16px rgba(122,102,28,0.12); animation: card-in 0.45s ease both;
+}
+.house-head-card h2 { font-size: 20px; font-weight: 800; color: #14532a; }
+.house-head-card p { font-size: 14.5px; color: #6b7a5e; margin: 3px 0 13px; overflow-wrap: anywhere; }
+.house-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 9px; }
+.house-stat {
+  background: rgba(255,255,255,0.85); border: 1px solid #ecd9a3; border-radius: 14px;
+  padding: 10px 8px; text-align: center; min-width: 0;
+}
+.house-stat span { display: block; font-size: 12.5px; font-weight: 700; color: #76856a; line-height: 1.35; overflow-wrap: anywhere; }
+.house-stat strong { display: block; font-size: 18px; color: #8a5a06; margin-top: 3px; overflow-wrap: anywhere; }
+.house-stat.overdue strong { color: #c0392b; }
+.house-stat.paid strong { color: #1e7a38; }
+.house-form { margin-bottom: 6px; }
+.save-btn.house-save { background: linear-gradient(180deg, #c99327, #a97615); }
+.house-bill-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.house-bill {
+  display: flex; gap: 12px; align-items: flex-start; min-width: 0;
+  background: #fff; border: 1px solid #f0e8d2; border-left: 6px solid #c9d6b8;
+  border-radius: 16px; padding: 14px 15px; box-shadow: 0 2px 8px rgba(90,100,50,0.05);
+  animation: card-in 0.45s ease both;
+}
+.house-bill.overdue { border-left-color: #d94f3d; background: #fff7f5; }
+.house-bill.due { border-left-color: #e67e22; background: #fffaf2; }
+.house-bill.soon { border-left-color: #e8b84b; }
+.house-bill.paid { opacity: 0.65; border-left-color: #2e9e4f; }
+.house-bill-main { flex: 1; min-width: 0; }
+.house-bill-name { font-size: 17px; font-weight: 800; color: #14532a; overflow-wrap: anywhere; }
+.house-badge {
+  display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px;
+  background: #fdf3cf; border: 1px solid #e6cf8a; color: #8a6d1d;
+  font-size: 12px; font-weight: 800; vertical-align: middle; white-space: nowrap;
+}
+.house-bill-meta { font-size: 13.5px; color: #76856a; margin-top: 3px; overflow-wrap: anywhere; }
+.house-bill-status { font-size: 15px; font-weight: 800; margin-top: 6px; overflow-wrap: anywhere; }
+.house-bill-status.overdue { color: #c0392b; }
+.house-bill-status.due { color: #d35400; }
+.house-bill-status.soon { color: #9a6a06; }
+.house-bill-status.upcoming { color: #5c6b52; }
+.house-bill-status.paid { color: #1e7a38; }
+.house-history { margin-top: 8px; font-size: 14px; color: #5c6b52; }
+.house-history summary { cursor: pointer; font-weight: 700; color: #8a6d1d; padding: 4px 0; }
+.house-history ul { list-style: none; display: flex; flex-direction: column; gap: 4px; margin-top: 5px; }
+.house-history li { display: flex; justify-content: space-between; gap: 12px; background: #fdfaf0; border-radius: 9px; padding: 6px 10px; }
+.house-bill-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.house-bill-amount { font-size: 19px; font-weight: 800; color: #8a5a06; text-align: right; white-space: nowrap; }
+.house-paid-btn {
+  border: none; border-radius: 12px; background: #22a35a; color: #fff;
+  font-size: 15px; font-weight: 800; padding: 12px 14px; min-height: 50px; white-space: nowrap;
+}
+.house-bill-actions { display: flex; gap: 7px; justify-content: flex-end; }
+.house-bill-actions .chip { min-height: 42px; padding: 8px 13px; }
+@media (max-width: 400px) {
+  .house-bill { flex-direction: column; }
+  .house-bill-side { width: 100%; }
+  .house-bill-amount { text-align: left; }
+  .house-bill-actions { justify-content: flex-start; }
+  .house-stats { grid-template-columns: minmax(0,1fr); }
+}
