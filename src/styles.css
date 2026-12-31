@@ -934,3 +934,39 @@ button { transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.1
   .home-link-grid { grid-template-columns: minmax(0,1fr); }
   .wa-send-btn { flex-basis: 100%; }
 }
+
+/* Collapsible sections: minimize / expand on the side */
+.fold-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.fold-title-wrap { min-width: 0; flex: 1; }
+.fold-title { margin: 0; overflow-wrap: anywhere; }
+.fold-summary { margin: 4px 0 0; font-size: 13.5px; color: #6d7d5f; overflow-wrap: anywhere; }
+.fold-btn {
+  flex: 0 0 auto; min-height: 40px; padding: 8px 12px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid #cfe0bd; background: #f2f8e9; color: #14532a;
+  font-size: 13.5px; font-weight: 800; white-space: nowrap;
+}
+.fold-btn:active { transform: scale(0.97); }
+.fold-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.35s ease, opacity 0.3s ease; opacity: 1; }
+.fold.is-closed .fold-body { grid-template-rows: 0fr; opacity: 0; }
+.fold-inner { overflow: hidden; min-height: 0; }
+.fold.is-open .fold-inner { padding-top: 10px; }
+.fold.plain-card {
+  background: #fff; border: 1px solid #e7ecd9; border-radius: 18px; padding: 16px;
+  box-shadow: 0 2px 10px rgba(90,100,50,0.06); margin-top: 14px;
+}
+.fold.balance-card .fold-title, .fold.balance-card .fold-summary { color: #ffe9a8; }
+.fold.balance-card .fold-btn { background: rgba(255,255,255,0.14); border-color: rgba(255,233,168,0.55); color: #fff7dd; }
+.fold .quick-actions, .fold .grid2 { margin-top: 0; }
+.assistant-card.fold .assistant-title { margin: 0; }
+.about-card.fold .about-head { justify-content: flex-start; }
+@media (prefers-reduced-motion: reduce) {
+  .fold-body { transition: none; }
+}
+.fold-title { font-size: 17.5px; font-weight: 800; color: #14532a; line-height: 1.35; }
+.assistant-card.fold .fold-title { font-size: 19px; }
+.about-head-inline { display: inline-flex; align-items: center; gap: 10px; }
+.about-head-inline .about-logo svg { width: 44px; height: 44px; display: block; }
+.fold .form { margin-top: 0; box-shadow: none; border: none; padding: 0; }
+.calc-head .fold-btn { display: inline-block; }
+.fold.is-closed .fold-inner { visibility: hidden; }
+.fold.is-open .fold-inner { visibility: visible; }

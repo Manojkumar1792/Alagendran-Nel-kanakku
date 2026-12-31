@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   BotWelcomeArt,
   EmptyArt,
@@ -434,6 +434,8 @@ const t = {
     reminderFor: 'யாருக்கு நினைவூட்டல்? (விருப்பம்)',
     nobody: 'யாரும் இல்லை',
     assistantTitle: '🤝 இன்றைய உதவி',
+    minimize: 'சுருக்கு',
+    expand: 'விரி',
     assistantGreeting: 'வணக்கம்! இன்றைய நிலவரம் இதோ:',
     listen: '🔊 கேளுங்கள்',
     stopListen: '⏹ நிறுத்து',
@@ -722,6 +724,8 @@ const t = {
     reminderFor: 'Remind whom? (optional)',
     nobody: 'Nobody',
     assistantTitle: "🤝 Today's Assistant",
+    minimize: 'Minimize',
+    expand: 'Expand',
     assistantGreeting: "Vanakkam! Here is today's summary:",
     listen: '🔊 Listen',
     stopListen: '⏹ Stop',
@@ -886,6 +890,68 @@ function loadStore(): Store {
   return { entries: [], stock: [], dailyExpenses: [], lang: 'ta', reminders: [], peoplePhones: {}, rates: {}, houseBills: [], contacts: [], documents: [], reminderSent: {} };
 }
 
+
+/* ---------------- Collapsible section (minimize / expand) ---------------- */
+const FOLD_KEY = 'sps-fold-v1';
+
+function loadFoldState(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(FOLD_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function Fold(props: {
+  id: string;
+  lang: Lang;
+  title: ReactNode;
+  summary?: ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const L = t[props.lang];
+  const [open, setOpen] = useState<boolean>(() => {
+    const saved = loadFoldState();
+    return props.id in saved ? !!saved[props.id] : props.defaultOpen ?? true;
+  });
+  const toggle = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      try {
+        const saved = loadFoldState();
+        saved[props.id] = next;
+        localStorage.setItem(FOLD_KEY, JSON.stringify(saved));
+      } catch { /* keep usable in-memory */ }
+      return next;
+    });
+  };
+  return (
+    <section className={`fold ${props.className ?? ''} ${open ? 'is-open' : 'is-closed'}`}>
+      <div className="fold-head">
+        <div className="fold-title-wrap">
+          <h2 className="fold-title">{props.title}</h2>
+          {!open && props.summary ? <p className="fold-summary">{props.summary}</p> : null}
+        </div>
+        <button
+          type="button"
+          className="fold-btn"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-label={`${open ? L.minimize : L.expand}: ${typeof props.title === 'string' ? props.title : ''}`}
+        >
+          <span aria-hidden="true">{open ? '➖' : '➕'}</span> {open ? L.minimize : L.expand}
+        </button>
+      </div>
+      <div className="fold-body" aria-hidden={!open}>
+        <div className="fold-inner">{props.children}</div>
+      </div>
+    </section>
+  );
+}
 
 function SpsLogo() {
   const grains = [0, 1, 2, 3, 4, 5];
@@ -1639,8 +1705,7 @@ export default function App() {
       <main className="main">
         {page === 'home' && (
           <>
-            <section className="assistant-card">
-              <h2 className="assistant-title">{L.assistantTitle}</h2>
+            <Fold id="home-assistant" lang={lang} className="assistant-card" title={L.assistantTitle} summary={assistantLines[0]}>
               <p className="assistant-greeting">{L.assistantGreeting}</p>
               <ul className="assistant-lines">
                 {assistantLines.map((line) => (
@@ -1672,11 +1737,9 @@ export default function App() {
                   {speaking ? L.stopListen : L.morningBriefing}
                 </button>
               </div>
-            </section>
+            </Fold>
 
-
-            <section className="tool-card house-home-card">
-              <h2>{L.houseTitle}</h2>
+            <Fold id="home-house" lang={lang} className="tool-card house-home-card" defaultOpen={false} title={L.houseTitle} summary={`${L.upcomingTotal}: ${fmt(houseUpcomingTotal)}${houseOverdueTotal > 0 ? ` · ${L.overdueTotal}: ${fmt(houseOverdueTotal)}` : ''}`}>
               <p className="hint">{L.houseSubtitle}</p>
               {unpaidBills.length === 0 ? (
                 <p className="hint">{L.noBills}</p>
@@ -1702,10 +1765,9 @@ export default function App() {
               <button type="button" className="big-btn house-btn" onClick={() => setPage('house')}>
                 🏠 {L.houseOpen}
               </button>
-            </section>
+            </Fold>
 
-            <section className="tool-card send-card">
-              <h2>{L.remindersToSend}</h2>
+            <Fold id="home-send" lang={lang} className="tool-card send-card" defaultOpen={false} title={L.remindersToSend} summary={remindersToSend.length ? String(remindersToSend.length) : L.noRemindersToSend}>
               <p className="hint">{L.waHonestNote}</p>
               {remindersToSend.length === 0 ? (
                 <p className="hint">{L.noRemindersToSend}</p>
@@ -1733,27 +1795,24 @@ export default function App() {
                   ))}
                 </ul>
               )}
-            </section>
+            </Fold>
 
             <section className="grid2 home-link-grid">
-              <div className="tool-card home-link-card">
-                <h2>{L.contactsTitle}</h2>
+              <Fold id="home-contacts" lang={lang} className="tool-card home-link-card" defaultOpen={false} title={L.contactsTitle} summary={String(sortedContacts.length)}>
                 <p className="hint">{sortedContacts.length} · {L.contactsSubtitle}</p>
                 <button type="button" className="big-btn contacts-btn" onClick={() => setPage('contacts')}>
                   {L.openContacts}
                 </button>
-              </div>
-              <div className="tool-card home-link-card">
-                <h2>{L.documentsTitle}</h2>
+              </Fold>
+              <Fold id="home-documents" lang={lang} className="tool-card home-link-card" defaultOpen={false} title={L.documentsTitle} summary={String(sortedDocuments.length)}>
                 <p className="hint">{sortedDocuments.length} · {L.documentsSubtitle}</p>
                 <button type="button" className="big-btn documents-btn" onClick={() => setPage('documents')}>
                   {L.openDocuments}
                 </button>
-              </div>
+              </Fold>
             </section>
 
-            <section className="tool-card weather-card">
-              <h2>{L.weatherTitle}</h2>
+            <Fold id="home-weather" lang={lang} className="tool-card weather-card" defaultOpen={false} title={L.weatherTitle} summary={weather ? `${weatherWord(weather.code, lang)} · ${weather.temp}°C` : undefined}>
               {weather ? (
                 <div className="weather-row">
                   <span className="weather-word">{weatherWord(weather.code, lang)}</span>
@@ -1768,10 +1827,9 @@ export default function App() {
                   <button type="button" className="chip active" onClick={loadWeather}>{L.weatherTry}</button>
                 </>
               )}
-            </section>
+            </Fold>
 
-            <section className="tool-card">
-              <h2>{L.myReminders}</h2>
+            <Fold id="home-reminders" lang={lang} className="tool-card" defaultOpen={false} title={L.myReminders} summary={sortedReminders.filter((r) => !r.done).length ? String(sortedReminders.filter((r) => !r.done).length) : L.noReminders}>
               {sortedReminders.length === 0 ? (
                 <p className="hint">{L.noReminders}</p>
               ) : (
@@ -1833,7 +1891,7 @@ export default function App() {
                 </select>
                 <button type="submit" className="chip active">{L.addReminder}</button>
               </form>
-            </section>
+            </Fold>
 
             <RateCalculator
               lang={lang}
@@ -1843,8 +1901,7 @@ export default function App() {
               onError={setToast}
             />
 
-            <section className="tool-card">
-              <h2>{L.marketRate}</h2>
+            <Fold id="home-rate" lang={lang} className="tool-card" defaultOpen={false} title={L.marketRate} summary={`${L.stockValue}: ${fmt(stockValueTotal)}`}>
               <div className="chip-row">
                 {PADDY_TYPES.map((pt) => (
                   <button
@@ -1894,7 +1951,9 @@ export default function App() {
                   <div className="hint">{L.estBagKg}</div>
                 </div>
               )}
-            </section>
+            </Fold>
+
+            <Fold id="home-quick" lang={lang} className="plain-card" title={L.add}>
             <section className="quick-actions" aria-label={L.add}>
               <button type="button" className="qa-btn in" onClick={() => { setAddTab('in'); setPage('add'); }}>
                 <span className="qa-icon"><QaIcon kind="in" /></span><span>{L.moneyIn}</span>
@@ -1909,12 +1968,13 @@ export default function App() {
                 <span className="qa-icon"><QaIcon kind="voice" /></span><span>{L.quickVoice}</span>
               </button>
             </section>
+            </Fold>
 
-            <section className="balance-card">
-              <div className="balance-label">{L.balance}</div>
+            <Fold id="home-balance" lang={lang} className="balance-card" title={L.balance} summary={fmt(balance)}>
               <div className="balance-value">{fmt(balance)}</div>
-            </section>
+            </Fold>
 
+            <Fold id="home-today" lang={lang} className="plain-card" title={`${L.todayIn} / ${L.todayOut}`} summary={`⬇ ${fmt(sums.todayIn)} · ⬆ ${fmt(sums.todayOut)}`}>
             <section className="grid2">
               <div className="stat in">
                 <div className="stat-label">⬇ {L.todayIn}</div>
@@ -1927,10 +1987,10 @@ export default function App() {
                 <Trend lang={lang} today={sums.todayOut} yesterday={sums.yesterdayOut} />
               </div>
             </section>
+            </Fold>
 
-            <section className="stock-card">
+            <Fold id="home-stock" lang={lang} className="stock-card" defaultOpen={false} title={`🌾 ${L.currentStock}`} summary={`${stockNow.bags} ${L.bags}${stockNow.kg ? ` · ${stockNow.kg} ${L.kg}` : ''}`}>
               <PaddyBagIcon />
-              <div className="stock-title">🌾 {L.currentStock}</div>
               <div className="stock-value">
                 {stockNow.bags} {L.bags}
                 {stockNow.kg ? ` · ${stockNow.kg} ${L.kg}` : ''}
@@ -1949,7 +2009,7 @@ export default function App() {
                   ))}
                 </div>
               )}
-            </section>
+            </Fold>
 
             <div className="search-box">
               <label htmlFor="entry-search">🔍 {L.search}</label>
@@ -1966,8 +2026,7 @@ export default function App() {
             </div>
 
             {searchQuery ? (
-              <>
-                <h2 className="section-title">{L.searchResults}</h2>
+              <Fold id="home-search-results" lang={lang} className="plain-card" title={L.searchResults}>
                 {searchEntries.length + searchDaily.length + searchStock.length === 0 ? (
                   <div className="empty"><EmptyArt /><p>{L.noSearch}</p></div>
                 ) : (
@@ -1977,42 +2036,37 @@ export default function App() {
                     {searchStock.map(stockRow)}
                   </ul>
                 )}
-              </>
+              </Fold>
             ) : (
-              <>
-                <h2 className="section-title">{L.recent}</h2>
+              <Fold id="home-recent" lang={lang} className="plain-card" defaultOpen={false} title={L.recent} summary={String(sortedEntries.length)}>
                 {sortedEntries.length === 0 ? (
                   <div className="empty"><EmptyArt /><p>{L.noEntries}</p></div>
                 ) : (
                   <ul className="entry-list">{sortedEntries.slice(0, 15).map(entryRow)}</ul>
                 )}
-                {sortedDaily.length > 0 && (
-                  <>
-                    <h2 className="section-title">🧾 {L.recentDaily}</h2>
-                    <ul className="entry-list">{sortedDaily.slice(0, 8).map(dailyRow)}</ul>
-                  </>
-                )}
-              </>
+              </Fold>
+            )}
+
+            {sortedDaily.length > 0 && (
+              <Fold id="home-recent-daily" lang={lang} className="plain-card" defaultOpen={false} title={`🧾 ${L.recentDaily}`} summary={String(sortedDaily.length)}>
+                <ul className="entry-list">{sortedDaily.slice(0, 8).map(dailyRow)}</ul>
+              </Fold>
             )}
 
             {sortedStock.length > 0 && (
-              <>
-                <h2 className="section-title">{L.recentStock}</h2>
+              <Fold id="home-recent-stock" lang={lang} className="plain-card" defaultOpen={false} title={L.recentStock} summary={String(sortedStock.length)}>
                 <ul className="entry-list">{sortedStock.slice(0, 8).map(stockRow)}</ul>
-              </>
+              </Fold>
             )}
 
             {lorryTrips.length > 0 && (
-              <>
-                <h2 className="section-title">{L.recentLorry}</h2>
+              <Fold id="home-recent-lorry" lang={lang} className="plain-card" defaultOpen={false} title={L.recentLorry} summary={String(lorryTrips.length)}>
                 <ul className="entry-list">{lorryTrips.slice(0, 3).map(lorryTripRow)}</ul>
-              </>
+              </Fold>
             )}
-            <section className="about-card">
-              <div className="about-head">
-                <span className="about-logo"><SpsLogo /></span>
-                <h2 className="about-title">{L.aboutTitle}</h2>
-              </div>
+            <Fold id="home-about" lang={lang} className="about-card" defaultOpen={false}
+              title={<span className="about-head-inline"><span className="about-logo"><SpsLogo /></span>{L.aboutTitle}</span>}
+              summary={`${L.founderRole}: ${L.founderName} · MD: ${L.mdName}`}>
               <div className="leader founder">
                 <div className="leader-role">🌾 {L.founderRole}</div>
                 <div className="leader-name">{L.founderName}</div>
@@ -2025,7 +2079,7 @@ export default function App() {
                 <div className="leader-name">{L.mdName}</div>
                 <p className="leader-desc">{L.mdDesc}</p>
               </div>
-            </section>
+            </Fold>
 
           </>
         )}
@@ -2065,6 +2119,7 @@ export default function App() {
             {people.length === 0 ? (
               <div className="empty"><EmptyArt /><p>{L.noPeople}</p></div>
             ) : (
+              <Fold id="people-list" lang={lang} className="plain-card" title={L.people} summary={String(people.length)}>
               <ul className="people-list">
                 {people.map((p) => {
                   const net = p.received - p.sent;
@@ -2154,6 +2209,7 @@ export default function App() {
                   );
                 })}
               </ul>
+              </Fold>
             )}
           </>
         )}
@@ -2395,6 +2451,7 @@ function HousePage(props: {
         </div>
       </section>
 
+      <Fold id="house-add-form" lang={props.lang} className="plain-card" title={editingId ? L.editBill : `🏠 ${L.addBill}`}>
       <form className="form house-form" onSubmit={submit}>
         <div className="field-label">{L.billType}</div>
         <div className="chip-row">
@@ -2457,8 +2514,9 @@ function HousePage(props: {
           </button>
         )}
       </form>
+      </Fold>
 
-      <h2 className="section-title">{L.upcomingBills}</h2>
+      <Fold id="house-bills" lang={props.lang} className="plain-card" title={L.upcomingBills} summary={`${props.bills.length} · ${L.upcomingTotal}: ${fmt(props.upcomingTotal)}`}>
       {props.bills.length === 0 ? (
         <div className="empty">
           <EmptyArt />
@@ -2531,6 +2589,7 @@ function HousePage(props: {
           })}
         </ul>
       )}
+      </Fold>
     </>
   );
 }
@@ -2612,8 +2671,7 @@ function ContactsPage(props: {
       </form>
 
       {importable.length > 0 && (
-        <section className="tool-card">
-          <h2>{L.importPeople}</h2>
+        <Fold id="contacts-import" lang={props.lang} className="tool-card" defaultOpen={false} title={L.importPeople} summary={String(importable.length)}>
           <p className="hint">{L.importHint}</p>
           <div className="chip-row">
             {importable.map((n) => (
@@ -2625,7 +2683,7 @@ function ContactsPage(props: {
               </button>
             ))}
           </div>
-        </section>
+        </Fold>
       )}
 
       <div className="search-box">
@@ -2827,7 +2885,7 @@ function RateCalculator(props: {
   return (
     <section className="tool-card calc-card" id="rate-calculator">
       <button type="button" className="calc-head" onClick={() => props.setOpen(!props.open)} aria-expanded={props.open}>
-        <span>{L.rateCalc}</span><span>{props.open ? '▲' : '▼'}</span>
+        <span>{L.rateCalc}</span><span className="fold-btn">{props.open ? `➖ ${L.minimize}` : `➕ ${L.expand}`}</span>
       </button>
       {props.open && (
         <div className="calc-body">
@@ -4055,12 +4113,11 @@ function ReportPage(props: {
   };
 
   const block = (title: string, inAmt: number, outAmt: number) => (
-    <section className="report-card">
-      <h2>{title}</h2>
+    <Fold id={`report-block-${title}`} lang={props.lang} className="report-card" defaultOpen={false} title={title} summary={`⬇ ${fmt(inAmt)} · ⬆ ${fmt(outAmt)} · ${fmt(inAmt - outAmt)}`}>
       <div className="report-row in"><span>⬇ {L.inWord}</span><strong>{fmt(inAmt)}</strong></div>
       <div className="report-row out"><span>⬆ {L.outWord}</span><strong>{fmt(outAmt)}</strong></div>
       <div className="report-row net"><span>{L.netPending}</span><strong>{fmt(inAmt - outAmt)}</strong></div>
-    </section>
+    </Fold>
   );
 
   return (
@@ -4078,18 +4135,16 @@ function ReportPage(props: {
         ))}
       </div>
 
-      <section className="report-card">
-        <h2>{L.filteredSummary}</h2>
+      <Fold id="report-filtered" lang={props.lang} className="report-card" title={L.filteredSummary} summary={`⬇ ${fmt(filteredIn)} · ⬆ ${fmt(filteredOut)}`}>
         <div className="report-subtitle-label">{L.businessMoney}</div>
         <div className="report-row in"><span>⬇ {L.inWord}</span><strong>{fmt(filteredIn)}</strong></div>
         <div className="report-row out"><span>⬆ {L.outWord}</span><strong>{fmt(filteredOut)}</strong></div>
         <div className="report-row net"><span>{L.netPending}</span><strong>{fmt(filteredIn - filteredOut)}</strong></div>
         <div className="report-subtitle-label">🧾 {L.personalDaily}</div>
         <div className="report-row daily"><span>{L.dailyExpense}</span><strong>{fmt(filteredDaily)}</strong></div>
-      </section>
+      </Fold>
 
-      <section className="report-card">
-        <h2>🧾 {L.last7Days}</h2>
+      <Fold id="report-last7" lang={props.lang} className="report-card" defaultOpen={false} title={`🧾 ${L.last7Days}`}>
         <div className="bar-chart" role="img" aria-label={L.last7Days}>
           {last7.map((d, i) => (
             <div key={d.date} className="bar-col">
@@ -4102,11 +4157,10 @@ function ReportPage(props: {
             </div>
           ))}
         </div>
-      </section>
+      </Fold>
 
       {dailyByCategory.length > 0 && (
-        <section className="report-card">
-          <h2>🧾 {L.dailyByCategory}</h2>
+        <Fold id="report-daily-cat" lang={props.lang} className="report-card" defaultOpen={false} title={`🧾 ${L.dailyByCategory}`}>
           {dailyByCategory.map(([c, amt], i) => (
             <div key={c} className="cat-bar-row">
               <div className="cat-bar-head">
@@ -4118,15 +4172,14 @@ function ReportPage(props: {
               </div>
             </div>
           ))}
-        </section>
+        </Fold>
       )}
 
       {(() => {
         const pm = profitFor(props.entries, (d) => d.startsWith(props.monthPrefix));
         const pa = profitFor(props.entries, () => true);
         const profitBlock = (title: string, r: ProfitRow) => (
-          <section className="report-card profit-card">
-            <h2>{L.profitTitle} — {title}</h2>
+          <Fold id={`report-profit-${title}`} lang={props.lang} className="report-card profit-card" defaultOpen={false} title={`${L.profitTitle} — ${title}`} summary={`${r.profit >= 0 ? L.profit : L.loss}: ${fmt(Math.abs(r.profit))}`}>
             <div className="report-row in"><span>{L.saleIncome}</span><strong>{fmt(r.sale)}</strong></div>
             <div className="report-row out"><span>{L.paddyCost}</span><strong>− {fmt(r.paddy)}</strong></div>
             <div className="report-row out"><span>{L.transportCost}</span><strong>− {fmt(r.transport)}</strong></div>
@@ -4136,7 +4189,7 @@ function ReportPage(props: {
               <span>{r.profit >= 0 ? `✅ ${L.profit}` : `🔴 ${L.loss}`}</span>
               <strong>{fmt(Math.abs(r.profit))}</strong>
             </div>
-          </section>
+          </Fold>
         );
         return <>{profitBlock(L.monthlySummary, pm)}{profitBlock(L.allTime, pa)}</>;
       })()}
@@ -4145,8 +4198,7 @@ function ReportPage(props: {
       {block(L.monthlySummary, sums.monthIn, sums.monthOut)}
       {block(L.allTime, sums.totalIn, sums.totalOut)}
 
-      <section className="report-card">
-        <h2>🌾 {L.stock}</h2>
+      <Fold id="report-stock" lang={props.lang} className="report-card" defaultOpen={false} title={`🌾 ${L.stock}`} summary={`${stockNow.bags} ${L.bags}${stockNow.kg ? ` · ${stockNow.kg} ${L.kg}` : ''}`}>
         <div className="report-row net">
           <span>{L.currentStock}</span>
           <strong>
@@ -4168,10 +4220,9 @@ function ReportPage(props: {
             ))}
           </>
         )}
-      </section>
+      </Fold>
 
-      <section className="report-card">
-        <h2>{L.lorryTrips}</h2>
+      <Fold id="report-lorry" lang={props.lang} className="report-card" defaultOpen={false} title={L.lorryTrips} summary={String(props.lorryTrips.length)}>
         {props.lorryTrips.length === 0 ? (
           <div className="empty"><EmptyArt /><p>{L.noLorry}</p></div>
         ) : (
@@ -4207,18 +4258,17 @@ function ReportPage(props: {
             ))}
           </ul>
         )}
-      </section>
+      </Fold>
 
       {byCategory.length > 0 && (
-        <section className="report-card">
-          <h2>{L.expenseByCategory}</h2>
+        <Fold id="report-expense-cat" lang={props.lang} className="report-card" defaultOpen={false} title={L.expenseByCategory}>
           {byCategory.map(([c, amt]) => (
             <div key={c} className="report-row out">
               <span>{L.categoriesOut[c]}</span>
               <strong>{fmt(amt)}</strong>
             </div>
           ))}
-        </section>
+        </Fold>
       )}
 
       <button type="button" className="big-btn print-btn" onClick={() => window.print()}>
