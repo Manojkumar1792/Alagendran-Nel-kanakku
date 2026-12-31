@@ -1,4 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
+import {
+  BotWelcomeArt,
+  EmptyArt,
+  LorryIcon,
+  PaddyBagIcon,
+  PaddyFieldStrip,
+  PeopleIcon,
+  QaIcon,
+  SuccessCheck,
+} from './art';
 
 type Lang = 'ta' | 'en';
 type Page = 'home' | 'add' | 'people' | 'report';
@@ -832,7 +842,7 @@ export default function App() {
   const lorryTripRow = (trip: (typeof lorryTrips)[number]) => (
     <li key={trip.id} className="lorry-card">
       <div className="lorry-head">
-        <span>🚛 {trip.lorry.number || L.lorryTrips}</span>
+        <span className="lorry-head-main"><LorryIcon />{trip.lorry.number || L.lorryTrips}</span>
         <span className="lorry-date">{fmtDate(trip.date, lang)}</span>
       </div>
       <div className="lorry-meta">
@@ -910,6 +920,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="header">
+        <div className="header-row">
         <div className="header-brand">
           <SpsLogo />
           <div className="header-text">
@@ -926,6 +937,8 @@ export default function App() {
         >
           {lang === 'ta' ? 'English' : 'தமிழ்'}
         </button>
+        </div>
+        <PaddyFieldStrip />
       </header>
 
       <main className="main">
@@ -968,16 +981,16 @@ export default function App() {
 
             <section className="quick-actions" aria-label={L.add}>
               <button type="button" className="qa-btn in" onClick={() => { setAddTab('in'); setPage('add'); }}>
-                <span className="qa-icon">⬇️</span><span>{L.moneyIn}</span>
+                <span className="qa-icon"><QaIcon kind="in" /></span><span>{L.moneyIn}</span>
               </button>
               <button type="button" className="qa-btn out" onClick={() => { setAddTab('out'); setPage('add'); }}>
-                <span className="qa-icon">⬆️</span><span>{L.moneyOut}</span>
+                <span className="qa-icon"><QaIcon kind="out" /></span><span>{L.moneyOut}</span>
               </button>
               <button type="button" className="qa-btn daily" onClick={() => { setAddTab('daily'); setPage('add'); }}>
-                <span className="qa-icon">🧾</span><span>{L.dailyExpense}</span>
+                <span className="qa-icon"><QaIcon kind="daily" /></span><span>{L.dailyExpense}</span>
               </button>
               <button type="button" className="qa-btn voice" onClick={() => { setAddTab('in'); setPage('add'); }}>
-                <span className="qa-icon">🎤</span><span>{L.quickVoice}</span>
+                <span className="qa-icon"><QaIcon kind="voice" /></span><span>{L.quickVoice}</span>
               </button>
             </section>
 
@@ -1000,6 +1013,7 @@ export default function App() {
             </section>
 
             <section className="stock-card">
+              <PaddyBagIcon />
               <div className="stock-title">🌾 {L.currentStock}</div>
               <div className="stock-value">
                 {stockNow.bags} {L.bags}
@@ -1039,7 +1053,7 @@ export default function App() {
               <>
                 <h2 className="section-title">{L.searchResults}</h2>
                 {searchEntries.length + searchDaily.length + searchStock.length === 0 ? (
-                  <p className="empty">{L.noSearch}</p>
+                  <div className="empty"><EmptyArt /><p>{L.noSearch}</p></div>
                 ) : (
                   <ul className="entry-list">
                     {searchEntries.map(entryRow)}
@@ -1052,7 +1066,7 @@ export default function App() {
               <>
                 <h2 className="section-title">{L.recent}</h2>
                 {sortedEntries.length === 0 ? (
-                  <p className="empty">{L.noEntries}</p>
+                  <div className="empty"><EmptyArt /><p>{L.noEntries}</p></div>
                 ) : (
                   <ul className="entry-list">{sortedEntries.slice(0, 15).map(entryRow)}</ul>
                 )}
@@ -1127,9 +1141,9 @@ export default function App() {
 
         {page === 'people' && (
           <>
-            <p className="hint">{L.tapPerson}</p>
+            <div className="people-head-art"><PeopleIcon /><p className="hint">{L.tapPerson}</p></div>
             {people.length === 0 ? (
-              <p className="empty">{L.noPeople}</p>
+              <div className="empty"><EmptyArt /><p>{L.noPeople}</p></div>
             ) : (
               <ul className="people-list">
                 {people.map((p) => {
@@ -1196,7 +1210,12 @@ export default function App() {
         goAdd={(tab) => { setAddTab(tab); setPage('add'); }}
       />
 
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && (
+        <div className={`toast${toast === L.saved ? ' toast-success' : ''}`} role="status" key={toast}>
+          {toast === L.saved && <SuccessCheck />}
+          <span>{toast}</span>
+        </div>
+      )}
 
       <nav className="bottom-menu" aria-label="Menu">
         <button type="button" className={page === 'home' ? 'active' : ''} onClick={() => setPage('home')}>
@@ -1601,6 +1620,7 @@ function AssistantBot(props: {
               <button type="button" className="bot-close" onClick={() => { setOpen(false); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }} aria-label={B.close}>✕</button>
             </div>
             <div className="bot-msgs" ref={(el) => { scrollRef.current = el; }}>
+              <BotWelcomeArt />
               {msgs.map((m) => (
                 <div key={m.id} className={`bot-msg-row ${m.from}`}>
                   {m.from === 'bot' && <span className="bot-msg-avatar"><SpsLogo /></span>}
@@ -2178,11 +2198,11 @@ function ReportPage(props: {
       <section className="report-card">
         <h2>🧾 {L.last7Days}</h2>
         <div className="bar-chart" role="img" aria-label={L.last7Days}>
-          {last7.map((d) => (
+          {last7.map((d, i) => (
             <div key={d.date} className="bar-col">
               <div className="bar-amount">{d.total ? fmt(d.total) : ''}</div>
               <div className="bar-track">
-                <div className="bar-fill" style={{ height: `${Math.max(d.total ? 8 : 0, (d.total / last7Max) * 100)}%` }} />
+                <div className="bar-fill" style={{ animationDelay: `${i * 0.07}s`, height: `${Math.max(d.total ? 8 : 0, (d.total / last7Max) * 100)}%` }} />
               </div>
               <div className="bar-label">{d.label}</div>
               <div className="bar-day">{d.day}</div>
@@ -2194,14 +2214,14 @@ function ReportPage(props: {
       {dailyByCategory.length > 0 && (
         <section className="report-card">
           <h2>🧾 {L.dailyByCategory}</h2>
-          {dailyByCategory.map(([c, amt]) => (
+          {dailyByCategory.map(([c, amt], i) => (
             <div key={c} className="cat-bar-row">
               <div className="cat-bar-head">
                 <span>{L.categoriesDaily[c]}</span>
                 <strong>{fmt(amt)}</strong>
               </div>
               <div className="cat-bar-track">
-                <div className="cat-bar-fill" style={{ width: `${Math.max(4, (amt / dailyCatMax) * 100)}%` }} />
+                <div className="cat-bar-fill" style={{ animationDelay: `${i * 0.08}s`, width: `${Math.max(4, (amt / dailyCatMax) * 100)}%` }} />
               </div>
             </div>
           ))}
@@ -2240,13 +2260,13 @@ function ReportPage(props: {
       <section className="report-card">
         <h2>{L.lorryTrips}</h2>
         {props.lorryTrips.length === 0 ? (
-          <p className="empty">{L.noLorry}</p>
+          <div className="empty"><EmptyArt /><p>{L.noLorry}</p></div>
         ) : (
           <ul className="entry-list">
             {props.lorryTrips.map((trip) => (
               <li key={trip.id} className="lorry-card flat">
                 <div className="lorry-head">
-                  <span>🚛 {trip.lorry.number || L.lorryTrips}</span>
+                  <span className="lorry-head-main"><LorryIcon />{trip.lorry.number || L.lorryTrips}</span>
                   <span className="lorry-date">{fmtDate(trip.date, props.lang)}</span>
                 </div>
                 <div className="lorry-meta">
